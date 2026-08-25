@@ -1,0 +1,3307 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FCFCFC">
+<title>ניהול תקציב אישי</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%2306BCC1%22 stroke-width=%222%22><circle cx=%2212%22 cy=%2212%22 r=%2210%22/><line x1=%222%22 y1=%2212%22 x2=%2222%22 y2=%2212%22/><path d=%22M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Hebrew:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          /* ---- Core surfaces ---- */
+          bg: '#FCFCFC',          /* app background */
+          surface: '#FFFFFF',     /* cards */
+          surface2: '#F2F4F6',    /* raised / secondary buttons */
+          input: '#F5F7F8',       /* form fields */
+          /* ---- Text ---- */
+          txt: '#000000',         /* absolute black for max contrast */
+          dim: '#5A6672',         /* secondary text, AA on #FCFCFC */
+          /* ---- Brand ---- */
+          accent: '#06BCC1',      /* secondary / accents */
+          teal: '#06BCC1',
+          gold: '#EE4266',        /* highlight: bold buttons + active elements */
+          hl: '#EE4266',
+          /* ---- Hairlines (light-theme replacements for white/x) ---- */
+          line: 'rgba(0,0,0,0.10)',
+          hair: 'rgba(0,0,0,0.06)',
+          /* ---- Semantic status (kept separate from #EE4266 on purpose) ---- */
+          brick: '#D92D20',       /* error / destructive / EXCEPTIONAL DAY highlight */
+          coral: '#D92D20',
+          leaf: '#0E9F6E',        /* success */
+          mint: '#0E9F6E',
+          amber: '#D97706'        /* warning */
+        },
+        fontFamily: {
+          disp: ['"Noto Sans Hebrew"', '-apple-system', 'Segoe UI', 'Arial', 'sans-serif'],
+          body: ['"Noto Sans Hebrew"', '-apple-system', 'Segoe UI', 'Arial', 'sans-serif']
+        },
+        borderRadius: {
+          card: '16px'
+        },
+        boxShadow: {
+          stamp: '0 1px 2px rgba(16,24,40,0.04), 0 6px 16px -4px rgba(16,24,40,0.08)'
+        }
+      }
+    }
+  }
+</script>
+<style>
+  /* ===== GLOBAL THEME TOKENS ===== */
+  :root {
+    /* ===== LIGHT DESIGN SYSTEM =====
+       Background   #FCFCFC
+       Main text    #000000  (absolute black, high contrast)
+       Secondary    #06BCC1  (accents)
+       Highlight    #EE4266  (bold buttons / active elements — never an error state)
+       Status colors are deliberately separate from the highlight color. */
+    --color-bg: #FCFCFC;
+    --color-surface: #FFFFFF;          /* cards sit one step above the background */
+    --color-surface-2: #F2F4F6;
+    --color-input: #F5F7F8;
+    --color-text: #000000;
+    --color-text-dim: #5A6672;         /* AA contrast on #FCFCFC */
+    --color-accent: #06BCC1;           /* secondary / accents */
+    --color-accent-soft: rgba(6,188,193,0.12);
+    --color-highlight: #EE4266;        /* third colour: bold + active elements */
+    --color-highlight-soft: rgba(238,66,102,0.10);
+    --color-border: rgba(0,0,0,0.10);
+    --color-hairline: rgba(0,0,0,0.06);
+    --color-on-accent: #FFFFFF;
+    --color-danger: #D92D20;           /* errors / destructive / exceptional-day highlight only */
+    --color-warning: #D97706;
+    --color-success: #0E9F6E;
+    --radius-card: 16px;
+    --radius-control: 12px;
+    --font-app: 'Noto Sans Hebrew', -apple-system, "Segoe UI", Arial, sans-serif;
+  }
+
+  * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; max-width: 100%; }
+  html, body { background:var(--color-bg); font-family:var(--font-app); color:var(--color-text); overflow-x: hidden; width: 100%; letter-spacing:-0.01em; line-height:1.55; }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  h1, h2, .font-disp { letter-spacing:-0.02em; }
+  #app { overflow-x: hidden; }
+  img, svg { max-width: 100%; }
+  ::-webkit-scrollbar { display:none; }
+
+  /* Secondary text: brighter + heavier than before for readability */
+  .text-dim { color: var(--color-text-dim) !important; font-weight: 500; }
+
+  /* Icon buttons: no background circles/blobs, accent-colored icon only */
+  .icon-btn {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: var(--color-accent) !important;
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0;
+  }
+
+  .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+  }
+
+  .fab { box-shadow: 0 6px 18px rgba(238,66,102,0.32), 0 2px 6px rgba(16,24,40,0.10); }
+  .modal-enter { animation: slideUp .22s ease-out; }
+  @keyframes slideUp { from{ transform:translateY(24px); opacity:0 } to{ transform:translateY(0); opacity:1 } }
+  .fade-in { animation: fadeIn .18s ease-out; }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+  .bar-fill { transition: width .5s ease; }
+  input[type="date"]::-webkit-calendar-picker-indicator { opacity:.55; cursor:pointer; }
+  input[type="date"].date-narrow {
+    width: 60%;
+    max-width: 60%;
+    min-width: 0;
+    display: block;
+    margin: 0 auto;
+    box-sizing: border-box;
+    text-align: center;
+  }
+  .chip { transition: transform .1s ease; }
+  .chip:active { transform: scale(0.94); }
+  .no-tap { -webkit-user-select:none; user-select:none; }
+  input, select, textarea { color:var(--color-text); width:100%; min-width:0; max-width:100%; box-sizing:border-box; background-color:var(--color-input); border-color:var(--color-border) !important; }
+  input::placeholder { color:var(--color-text-dim); opacity:.75; }
+  .field-row { display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; align-items:start; }
+  .field-row > div { min-width:0; }
+  .field { display:flex; flex-direction:column; gap:0.25rem; min-width:0; }
+  input:focus, select:focus, textarea:focus, button:focus-visible {
+    outline: 2px solid var(--color-accent); outline-offset: 1px;
+  }
+  select.mini { appearance:none; -webkit-appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%235A6672'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position: left 0.5rem center; background-size:1rem; }
+
+  /* ===== LIGHT THEME POLISH ===== */
+  html, body { background: var(--color-bg); color: var(--color-text); }
+  .card { box-shadow: 0 1px 2px rgba(16,24,40,0.04); }
+  .text-dim { color: var(--color-text-dim) !important; font-weight: 500; }
+  .icon-btn { color: var(--color-accent) !important; }
+  hr, .divide-line > :not([hidden]) ~ :not([hidden]) { border-color: var(--color-border) !important; }
+  input, select, textarea {
+    background-color: var(--color-input);
+    border-color: var(--color-border) !important;
+    color: var(--color-text);
+  }
+  input::placeholder, textarea::placeholder { color: var(--color-text-dim); opacity:.8; }
+  select.mini { color: var(--color-text); }
+  input[type="checkbox"] { accent-color: var(--color-accent); }
+
+  /* Toast — dark pill so it reads clearly over the light UI */
+  .app-toast {
+    background: #12181F;
+    color: #FFFFFF;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(16,24,40,0.22);
+    max-width: 88vw;
+    text-align: center;
+  }
+
+  /* Highlight (#EE4266) helpers for bold / active elements */
+  .btn-primary {
+    background: var(--color-highlight); color: #FFFFFF; font-weight: 700;
+    border: none; border-radius: var(--radius-control);
+  }
+  .btn-secondary {
+    background: var(--color-accent); color: #FFFFFF; font-weight: 700;
+    border: none; border-radius: var(--radius-control);
+  }
+  .btn-ghost {
+    background: var(--color-surface); color: var(--color-text);
+    border: 1px solid var(--color-border); border-radius: var(--radius-control); font-weight: 600;
+  }
+  .seg-active { background: var(--color-highlight-soft); border-color: var(--color-highlight) !important; color: var(--color-highlight); }
+
+  /* ===== LEAFLET ===== */
+  .leaflet-container, .leaflet-container * { max-width: none !important; }
+  .leaflet-container img, .leaflet-container svg { max-width: none !important; }
+  .leaflet-container {
+    background: #E9EDF0;
+    font-family: var(--font-app);
+    border-radius: var(--radius-card);
+    z-index: 0;
+  }
+  .leaflet-control-attribution { font-size: 9px !important; background: rgba(255,255,255,0.82) !important; }
+  .leaflet-control-zoom a { color: var(--color-text) !important; }
+  .leaflet-popup-content-wrapper {
+    border-radius: 14px !important;
+    box-shadow: 0 8px 28px rgba(16,24,40,0.18) !important;
+    background: var(--color-surface) !important;
+    color: var(--color-text) !important;
+  }
+  .leaflet-popup-content { margin: 12px 13px !important; line-height: 1.5 !important; }
+  .leaflet-popup-tip { background: var(--color-surface) !important; }
+
+  .exp-pin-wrap { background: none !important; border: none !important; }
+  .exp-pin { position: relative; display: block; width: 28px; height: 35px;
+             filter: drop-shadow(0 2px 3px rgba(16,24,40,0.32)); }
+  .exp-pin-ico { position: absolute; left: 7.5px; top: 7px; width: 13px; height: 13px; }
+  #mapCanvas { width: 100%; border-radius: var(--radius-card); border: 1px solid var(--color-border); }
+  .icon-sm { width:16px; height:16px; }
+  .icon-md { width:20px; height:20px; }
+  .icon-lg { width:26px; height:26px; }
+</style>
+</head>
+<body class="bg-bg text-txt min-h-screen">
+
+<div id="app" class="max-w-md mx-auto min-h-screen relative pb-36"></div>
+<div id="modalRoot"></div>
+<div id="toastRoot" class="fixed bottom-40 left-0 right-0 flex justify-center z-[70] pointer-events-none"></div>
+
+<script>
+/* ============================================================================
+   ניהול תקציב אישי — בנוי מעל שלד "מסע ותקציב" המקורי, ללא מושג "טיול".
+   כל ההוצאות שייכות ישירות למשתמש. איפוס חודשי ויזואלי בלבד — היסטוריה מלאה נשמרת.
+   ========================================================================== */
+
+/* ============================= ICONS (vector only, no emoji) ============================= */
+const ICONS = {
+  plane: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',
+  bed: '<path d="M3 18v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6"/><path d="M13 18v-3a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3"/><path d="M3 18h18"/><path d="M3 10V6"/>',
+  utensils: '<path d="M6 2v6a2 2 0 0 0 4 0V2"/><path d="M8 2v20"/><path d="M17 2c-2 0-3 2-3 5s1 5 3 5v10"/>',
+  car: '<path d="M3 13l1-4a2 2 0 0 1 2-1.5h8a2 2 0 0 1 2 1.5l1 4"/><path d="M3 13h16v4H3z"/><circle cx="7" cy="18" r="1.4"/><circle cx="17" cy="18" r="1.4"/>',
+  ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V8z"/><path d="M13 6v2"/><path d="M13 11v2"/><path d="M13 16v2"/>',
+  bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+  cart: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>',
+  drink: '<path d="M4 4h16l-7 9v6h3"/><path d="M9 19h6"/><path d="M13 13v6"/>',
+  landmark: '<line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 21 8 3 8"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8"/><path d="M16.5 8a2.5 2.5 0 0 0 0-5C14 3 12 8 12 8"/>',
+  box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.73V8z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+  wallet: '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h3v-4z"/>',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  chart: '<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
+  trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+  close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  back: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+  refresh: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M20.49 9A9 9 0 0 0 5.6 5.6L1 10m22 4-4.6 4.4A9 9 0 0 1 3.51 15"/>',
+  card: '<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>',
+  banknote: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><line x1="6" y1="12" x2="6.01" y2="12"/><line x1="18" y1="12" x2="18.01" y2="12"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
+  bag2: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4"/><path d="M3 6h18"/>',
+  suitcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="3" y1="13" x2="21" y2="13"/>',
+  wifi: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>',
+  receipt: '<path d="M4 2h16v20l-3-2-3 2-3-2-3 2-3-2-1 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="16" y2="11"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+  skip: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
+  coffee: '<path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/>',
+  camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  home: '<path d="m3 9 9-7 9 7"/><path d="M9 22V12h6v10"/><path d="M5 10v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/>',
+  laundry: '<rect x="3" y="2" width="18" height="20" rx="2"/><circle cx="12" cy="13" r="5"/><circle cx="12" cy="13" r="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="9" y1="6" x2="9.01" y2="6"/>',
+  briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  percent: '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+  pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  map: '<polygon points="1 6 8 3 16 6 23 3 23 18 16 21 8 18 1 21 1 6"/><line x1="8" y1="3" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="21"/>',
+  crosshair: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="1" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="1" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="23" y2="12"/><circle cx="12" cy="12" r="2.5"/>',
+  film: '<rect x="2" y="3" width="20" height="18" rx="2"/><line x1="7" y1="3" x2="7" y2="21"/><line x1="17" y1="3" x2="17" y2="21"/><line x1="2" y1="8" x2="7" y2="8"/><line x1="2" y1="16" x2="7" y2="16"/><line x1="17" y1="8" x2="22" y2="8"/><line x1="17" y1="16" x2="22" y2="16"/>',
+  pharmacy: '<path d="M10 3h4v6h6v4h-6v6h-4v-6H4V9h6z"/>',
+  trending: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  flag: '<path d="M4 22V4"/><path d="M4 4h14l-2.5 4L18 12H4"/>',
+  ai: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  bottle: '<path d="M9 2h6v3l2 2v13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V7l2-2z"/><line x1="9" y1="9" x2="15" y2="9"/>'
+};
+function icon(name, cls){
+  return `<svg class="${cls||'icon-md'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]||''}</svg>`;
+}
+
+/* ============================= DATA LAYER ============================= */
+const STORAGE_KEY = 'budgetTracker.v1';
+const PREV_KEYS = ['travelExpenseTracker.v3','travelExpenseTracker.v2','travelExpenseTracker.v1'];
+
+const CURRENCIES = [
+  { code:'ILS', name:'שקל חדש', symbol:'₪', usd:0.27 },
+  { code:'USD', name:'דולר אמריקאי', symbol:'$', usd:1 },
+  { code:'EUR', name:'יורו', symbol:'€', usd:1.08 },
+  { code:'GBP', name:'ליש"ט', symbol:'£', usd:1.27 },
+  { code:'THB', name:'באט תאילנדי', symbol:'฿', usd:0.0286 },
+  { code:'JPY', name:'ין יפני', symbol:'¥', usd:0.0067 },
+  { code:'INR', name:'רופי הודי', symbol:'₹', usd:0.0120 },
+  { code:'AUD', name:'דולר אוסטרלי', symbol:'A$', usd:0.66 },
+  { code:'CAD', name:'דולר קנדי', symbol:'C$', usd:0.73 },
+  { code:'CHF', name:'פרנק שוויצרי', symbol:'Fr', usd:1.14 },
+  { code:'CNY', name:'יואן סיני', symbol:'¥', usd:0.140 },
+  { code:'SGD', name:'דולר סינגפורי', symbol:'S$', usd:0.75 },
+  { code:'AED', name:'דירהם אמירתי', symbol:'د.إ', usd:0.2723 },
+  { code:'GEL', name:'לארי גאורגי', symbol:'₾', usd:0.365 },
+  { code:'NZD', name:'דולר ניו זילנדי', symbol:'NZ$', usd:0.61 },
+  { code:'MXN', name:'פסו מקסיקני', symbol:'$', usd:0.052 },
+  { code:'ZAR', name:'ראנד דרום אפריקאי', symbol:'R', usd:0.056 },
+  { code:'KRW', name:'וון דרום קוריאני', symbol:'₩', usd:0.00073 },
+  { code:'BRL', name:'ריאל ברזילאי', symbol:'R$', usd:0.18 },
+  { code:'IDR', name:'רופיה אינדונזית', symbol:'Rp', usd:0.000063 },
+  { code:'TRY', name:'לירה טורקית', symbol:'₺', usd:0.0285 },
+  { code:'VND', name:'דונג וייטנאמי', symbol:'₫', usd:0.000040 },
+];
+
+/* BASE_CATEGORIES: הרשימה המקורית + קטגוריית "פארם" חדשה (סעיף 5 בדרישות).
+   קטגוריות מותאמות-אישית שהמשתמש מוסיף (סעיף 9) נשמרות ב-DB.customCategories
+   ומתמזגות אליהן בזמן ריצה דרך הפונקציות CATEGORIES()/INCOME_CATEGORIES()/
+   ALL_CATEGORIES() למטה — לכן הן נקראות בכל האפליקציה כפונקציות ולא כמערכים קבועים. */
+const BASE_CATEGORIES = [
+  { id:'transport',     name:'תחבורה',          icon:'car',       hex:'#60A5FA' },
+  { id:'restaurants',   name:'מסעדות',          icon:'utensils',  hex:'#F97316' },
+  { id:'accommodation', name:'לינה',            icon:'bed',       hex:'#F43F5E' },
+  { id:'groceries',     name:'מכולת',           icon:'cart',      hex:'#38BDF8' },
+  { id:'shopping',      name:'קניות',           icon:'bag',       hex:'#10B981' },
+  { id:'activities',    name:'פעילויות',        icon:'ticket',    hex:'#A78BFA' },
+  { id:'drinks',        name:'משקאות ובר',      icon:'drink',     hex:'#A855F7' },
+  { id:'coffee',        name:'קפה',             icon:'coffee',    hex:'#D97706' },
+  { id:'flights',       name:'טיסות',           icon:'plane',     hex:'#3B82F6' },
+  { id:'general',       name:'כללי',            icon:'box',       hex:'#94A3B8' },
+  { id:'fees',          name:'עמלות ותשלומים',  icon:'percent',   hex:'#64748B' },
+  { id:'sightseeing',   name:'אטרקציות',        icon:'landmark',  hex:'#2DD4BF' },
+  { id:'entertainment', name:'בידור',           icon:'film',      hex:'#F472B6' },
+  { id:'laundry',       name:'כביסה',           icon:'laundry',   hex:'#0EA5E9' },
+  { id:'exchange_fees', name:'עמלות המרה',      icon:'refresh',   hex:'#FBBF24' },
+  { id:'pharmacy',      name:'פארם',            icon:'pharmacy',  hex:'#84CC16' },
+  { id:'alcohol',       name:'אלכוהול',         icon:'bottle',    hex:'#7C3AED' },
+  { id:'online_shopping', name:'קניות אונליין', icon:'bag2',      hex:'#059669' },
+];
+
+const BASE_INCOME_CATEGORIES = [
+  { id:'other_income', name:'הכנסה אחרת', icon:'wallet',    hex:'#0E9F6E' },
+  { id:'salary',       name:'משכורת',      icon:'briefcase', hex:'#15803D' },
+  { id:'gifts',        name:'מתנות',       icon:'gift',      hex:'#FB7185' },
+];
+
+function CATEGORIES(){
+  const custom = (typeof DB !== 'undefined' && DB && DB.customCategories) ? DB.customCategories.filter(c=>c.type!=='income') : [];
+  return BASE_CATEGORIES.concat(custom);
+}
+function INCOME_CATEGORIES(){
+  const custom = (typeof DB !== 'undefined' && DB && DB.customCategories) ? DB.customCategories.filter(c=>c.type==='income') : [];
+  return BASE_INCOME_CATEGORIES.concat(custom);
+}
+function ALL_CATEGORIES(){ return CATEGORIES().concat(INCOME_CATEGORIES()); }
+
+/* אמצעי תשלום: הוסר "ארנק דיגיטלי" (mobile) — נשארו 3 בלבד (סעיף 2) */
+const SOURCES = [
+  { id:'cash',   name:'מזומן',  icon:'banknote' },
+  { id:'credit', name:'אשראי',  icon:'card' },
+  { id:'debit',  name:'דביט',   icon:'card' },
+];
+
+/* CATEGORY_KEYWORDS: משמש (א) כחלק מה-system prompt שנשלח ל-AI לזיהוי קטגוריה,
+   ו-(ב) כ-fallback מקומי (regex/כולל מילים) כשאין מפתח AI או שאין רשת (סעיף 5+10). */
+const CATEGORY_KEYWORDS = {
+  groceries: ['פיצה','המבורגר','שניצל','סלט','פסטה','לחם','חלב','ביצים','ירקות','פירות','בשר','עוף','דגים','אורז','סוכר','מלח','שמן זית','יוגורט','גבינה','שוקולד','במבה','ביסלי','קורנפלקס','חטיף','שופרסל','רמי לוי','ויקטורי','מכולת','סופר','קניות שבועיות','טחינה','קפה נמס'],
+  restaurants: ['מסעדה','ארוחת ערב','ארוחת צהריים','מנה עיקרית','שף','בורגר','המבורגר בר','סושי','פיצרייה','בית קפה','קינוח','מלצר','הזמנת אוכל','וולט','תן ביס','10ביס','דליברי','שווארמה','פלאפל','המבורגריה','סטייק','טאפאס','בראנץ','ארוחת בוקר במסעדה'],
+  pharmacy: ['מכונת גילוח','דאודורנט','שמפו','מרכך','סבון','משחת שיניים','קרם','תחבושת','פלסטרים','ויטמינים','תרופה','משכך כאבים','אקמול','נורופן','מגבונים','קרם הגנה','בושם',"ג'ל רחצה",'מברשת שיניים','טיטולים','קרם לחות','סופר-פארם','ניו פארם','בית מרקחת','משקפי שמש','תחליב'],
+  transport: ['דלק','תדלוק','חנייה','חניון','אוטובוס','רכבת','מונית','גט','יאנגו','כביש אגרה','רכבת קלה','ביטוח רכב','טסט','מוסך','טיפול רכב','גלגלים','חניה','אגרה','פנגו','סלולין','חשמלית','קורקינט','ביקורת רכב','שמן מנוע'],
+  shopping: ['בגדים','נעליים','חולצה','מכנסיים','שמלה','זארה','קסטרו','פוקס','איקאה','רהיטים','אלקטרוניקה','אוזניות','טלפון','מחשב','צעצוע','תיק','אביזרים','משקפיים','שעון','תכשיט','קניון','אמזון','אליאקספרס','ebay'],
+};
+
+/* סוגי חשבון השקעה (סעיף 7) + פלטת צבעים לתרשים העוגה (לפי חשבון בודד, לא לפי סוג) */
+const ACCOUNT_TYPES = [
+  { id:'pension',     name:'פנסיה',                       icon:'briefcase', hex:'#3B82F6' },
+  { id:'gemel',       name:'קופת גמל',                     icon:'wallet',    hex:'#A78BFA' },
+  { id:'independent', name:'חשבון עצמאי (ניירות ערך)',     icon:'trending',  hex:'#F59E0B' },
+  { id:'bank_savings',name:'חיסכון בנקאי',                 icon:'banknote',  hex:'#10B981' },
+  { id:'custom',      name:'מותאם אישית',                  icon:'box',       hex:'#94A3B8' },
+];
+const INVESTMENT_PALETTE = ['#3B82F6','#A78BFA','#F59E0B','#10B981','#EC4899','#06BCC1','#EF4444','#84CC16','#F97316','#64748B'];
+function investmentColor(index){ return INVESTMENT_PALETTE[index % INVESTMENT_PALETTE.length]; }
+
+const MONTHS_HE = ['ינו','פבר','מרץ','אפר','מאי','יונ','יול','אוג','ספט','אוק','נוב','דצמ'];
+const MONTHS_HE_FULL = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const WEEKDAY_HE = ['יום א׳','יום ב׳','יום ג׳','יום ד׳','יום ה׳','יום ו׳','שבת'];
+const WEEKDAY_SHORT = ['א','ב','ג','ד','ה','ו','ש'];
+
+function defaultRates(){
+  const r = {};
+  CURRENCIES.forEach(c => r[c.code] = c.usd);
+  return r;
+}
+function defaultSettings(){
+  return { aiProvider:'gemini', aiApiKey:'', supabaseUrl:'', supabaseKey:'', lastSyncAt:null };
+}
+function freshDB(){
+  return {
+    expenses: [], investments: [], planned: [], customCategories: [],
+    rates: defaultRates(), displayCurrency:'ILS', baseCurrency:'ILS',
+    ratesUpdatedAt:null, ratesSource:'default', settings: defaultSettings(),
+    /* tombstones: מזהים שנמחקו מקומית וממתינים להעברת המחיקה גם ל-Supabase
+       בסנכרון הבא (ראו SUPABASE CLOUD SYNC למטה, סעיף 9+10) */
+    tombstones: { expenses:[], investments:[], planned:[], customCategories:[] }
+  };
+}
+
+/* מיגרציה חד-פעמית מהמבנה הישן (מבוסס טיולים): מייבאת רק את ההוצאות,
+   מנתקת לחלוטין כל שדה שקשור לטיול (tripId, country, split, paidBy,
+   participants, preTrip) ומתקנת אמצעי תשלום/קטגוריה לא-תקינים. */
+function migrateOld(){
+  for(const key of PREV_KEYS){
+    try{
+      const raw = localStorage.getItem(key);
+      if(!raw) continue;
+      const old = JSON.parse(raw);
+      const oldExpenses = old.expenses || [];
+      const validCat = id => BASE_CATEGORIES.find(c=>c.id===id) || BASE_INCOME_CATEGORIES.find(c=>c.id===id);
+      const expenses = oldExpenses.map(e => ({
+        id: e.id || uid(),
+        amount: e.amount,
+        currency: e.currency || 'ILS',
+        date: e.date,
+        title: e.title || '',
+        category: validCat(e.category) ? e.category : 'general',
+        source: SOURCES.find(s=>s.id===e.source) ? e.source : 'cash',
+        type: e.type || 'expense',
+        image: e.image || null,
+        location: e.location || null,
+        createdAt: e.createdAt || Date.now(),
+        updatedAt: e.updatedAt || Date.now()
+      })).filter(e => e.amount && e.date);
+      const fresh = freshDB();
+      fresh.expenses = expenses;
+      fresh.rates = old.rates || defaultRates();
+      fresh.displayCurrency = old.displayCurrency || 'ILS';
+      fresh.ratesUpdatedAt = old.ratesUpdatedAt || null;
+      fresh.ratesSource = old.ratesSource || 'default';
+      return fresh;
+    }catch(e){ /* try next key */ }
+  }
+  return null;
+}
+
+function loadDB(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw){
+      const migrated = migrateOld();
+      if(migrated){
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        return migrated;
+      }
+      return freshDB();
+    }
+    const db = JSON.parse(raw);
+    const fresh = freshDB();
+    Object.keys(fresh).forEach(k => { if(db[k]===undefined) db[k]=fresh[k]; });
+    if(!db.settings) db.settings = defaultSettings();
+    return db;
+  }catch(e){
+    console.error('שגיאה בטעינת נתונים', e);
+    return freshDB();
+  }
+}
+
+let DB = loadDB();
+function saveDB(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
+}
+
+function currentMonthKey(){ return todayStr().slice(0,7); }
+function freshFilters(){ return { category:'all', type:'all', search:'', day:null }; }
+let UI = { view:'home', month: currentMonthKey(), statsMonth: currentMonthKey(), editExpenseId:null, editInvestmentId:null, editPlanId:null, filters: freshFilters() };
+
+/* ============================= HELPERS ============================= */
+function uid(){
+  if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+}
+function esc(s){
+  if(s===undefined || s===null) return '';
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function curInfo(code){
+  return CURRENCIES.find(c => c.code === code) || { code, name:code, symbol:code, usd:1 };
+}
+/* המרה גלובלית בלבד — אין יותר שערים ידניים ברמת טיול */
+function convert(amount, from, to){
+  const rf = DB.rates[from] ?? curInfo(from).usd;
+  const rt = DB.rates[to] ?? curInfo(to).usd;
+  if(!rt) return 0;
+  return (amount * rf) / rt;
+}
+function fmtMoney(amount, code){
+  const c = curInfo(code);
+  const sign = amount < 0 ? '-' : '';
+  const n = Math.abs(amount) >= 1000 ? Math.abs(amount).toLocaleString('he-IL', {maximumFractionDigits:0}) : Math.abs(amount).toLocaleString('he-IL', {maximumFractionDigits:2});
+  return sign + c.symbol + n;
+}
+function fmtDate(iso){
+  if(!iso) return '';
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('he-IL', { day:'2-digit', month:'2-digit', year:'numeric' });
+}
+function fmtDateShort(iso){
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('he-IL', { day:'2-digit', month:'short', weekday:'short' });
+}
+function fmtDateTime(ts){
+  if(!ts) return '';
+  return new Date(ts).toLocaleString('he-IL', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+function todayStr(){
+  return new Date().toISOString().slice(0,10);
+}
+function catOf(id){ return ALL_CATEGORIES().find(c=>c.id===id) || CATEGORIES().find(c=>c.id==='general'); }
+function srcOf(id){ return SOURCES.find(s=>s.id===id) || SOURCES[0]; }
+function monthLabel(ym){
+  const [y,m] = ym.split('-');
+  return MONTHS_HE[parseInt(m,10)-1] + " '" + y.slice(2);
+}
+function monthFullLabel(ym){
+  const [y,m] = ym.split('-').map(Number);
+  return MONTHS_HE_FULL[m-1] + ' ' + y;
+}
+function addMonths(ym, delta){
+  const [y,m] = ym.split('-').map(Number);
+  const d = new Date(y, m-1+delta, 1);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+}
+function toast(msg){
+  const root = document.getElementById('toastRoot');
+  const el = document.createElement('div');
+  el.className = 'app-toast fade-in text-sm px-4 py-2.5 rounded-full';
+  el.textContent = msg;
+  root.appendChild(el);
+  setTimeout(()=>{ el.style.transition='opacity .3s'; el.style.opacity='0'; setTimeout(()=>el.remove(),300); }, 1800);
+}
+
+/* ============================= LIVE FX SYNC (offline-first, online enhancement) ============================= */
+function ratesAgeLabel(){
+  if(!DB.ratesUpdatedAt) return 'לא סונכרן מעולם — נעשה שימוש בשערי ברירת מחדל';
+  const src = DB.ratesSource === 'live' ? 'עודכן אונליין' : (DB.ratesSource === 'manual' ? 'עודכן ידנית' : 'שערי ברירת מחדל');
+  return `${src} · ${fmtDateTime(DB.ratesUpdatedAt)}`;
+}
+async function syncRates(silent){
+  if(typeof navigator !== 'undefined' && navigator.onLine === false){
+    if(!silent) toast('אין חיבור לאינטרנט — משתמשים בשערים השמורים');
+    return false;
+  }
+  try{
+    const controller = new AbortController();
+    const timer = setTimeout(()=>controller.abort(), 7000);
+    const res = await fetch('https://open.er-api.com/v6/latest/USD', { signal: controller.signal });
+    clearTimeout(timer);
+    if(!res.ok) throw new Error('network response not ok');
+    const data = await res.json();
+    if(data.result !== 'success' || !data.rates) throw new Error('unexpected payload');
+    const updated = {};
+    CURRENCIES.forEach(c => {
+      const perUsd = data.rates[c.code];
+      if(perUsd && perUsd > 0) updated[c.code] = 1 / perUsd;
+    });
+    updated.USD = 1;
+    DB.rates = { ...DB.rates, ...updated };
+    DB.ratesUpdatedAt = Date.now();
+    DB.ratesSource = 'live';
+    saveDB();
+    if(!silent) toast('שערי החליפין עודכנו מהאינטרנט');
+    if(UI.view === 'settings') renderSettings();
+    return true;
+  }catch(err){
+    console.warn('סנכרון שערים נכשל, ממשיכים עם השערים השמורים במכשיר', err);
+    if(!silent) toast('לא ניתן להתחבר לשרת השערים — נשארים עם השערים השמורים');
+    return false;
+  }
+}
+window.syncRates = syncRates;
+
+/* ============================================================================
+   לוגיקת "יום חריג" (סעיף 3):
+   - סך ההוצאות באותו יום עולה על 2,000 ₪, או
+   - סך ההוצאות באותו יום גבוה פי 2.5 ומעלה (150%+) מהממוצע היומי של אותו שבוע.
+   ההשוואה מתבצעת תמיד לאחר המרה לשקלים (₪), ללא תלות במטבע הבסיס שנבחר בהגדרות.
+   ========================================================================== */
+function expensesForMonth(ym){
+  return DB.expenses.filter(e => e.date && e.date.slice(0,7) === ym);
+}
+function dayTotalGlobal(iso){
+  return DB.expenses.filter(e => e.date===iso && (e.type||'expense')!=='income')
+    .reduce((s,e) => s + convert(e.amount, e.currency, DB.baseCurrency), 0);
+}
+/* סכום ההכנסות ביום נתון — תמיד מוצג בנפרד מההוצאות, לעולם לא מקוזז מולן (בקשת המשתמש). */
+function dayIncomeGlobal(iso){
+  return DB.expenses.filter(e => e.date===iso && e.type==='income')
+    .reduce((s,e) => s + convert(e.amount, e.currency, DB.baseCurrency), 0);
+}
+function dayTotalInILS(iso){
+  return DB.expenses.filter(e => e.date===iso && (e.type||'expense')!=='income')
+    .reduce((s,e) => s + convert(e.amount, e.currency, 'ILS'), 0);
+}
+function weekDatesFor(iso){
+  const d = new Date(iso+'T00:00:00');
+  const dow = d.getDay();
+  const start = new Date(d); start.setDate(d.getDate()-dow);
+  const days = [];
+  for(let i=0;i<7;i++){ const x=new Date(start); x.setDate(start.getDate()+i); days.push(x.toISOString().slice(0,10)); }
+  return days;
+}
+function isExceptionalDay(iso){
+  const total = dayTotalInILS(iso);
+  if(total <= 0) return false;
+  if(total > 2000) return true;
+  const week = weekDatesFor(iso);
+  const weekSum = week.reduce((s,d) => s + dayTotalInILS(d), 0);
+  const avg = weekSum / 7;
+  if(avg <= 0) return false;
+  return total >= avg * 2.5;
+}
+window.isExceptionalDay = isExceptionalDay;
+
+/* ============================= NAVIGATION ============================= */
+function navigate(view, opts){
+  /* Leaflet keeps listeners on a container that innerHTML is about to wipe. */
+  if(UI.view === 'map' && view !== 'map') destroyMap();
+  if(UI.view === 'planning' && view !== 'planning') planConfirmingId = null;
+  UI.view = view;
+  Object.assign(UI, opts||{});
+  window.scrollTo(0,0);
+  render();
+}
+window.navigate = navigate;
+
+/* ============================= SVG CHARTS ============================= */
+function doughnutSVG(entries, size, centerLabel, centerValue){
+  size = size || 176;
+  const stroke = 26;
+  const r = (size - stroke) / 2;
+  const cx = size/2, cy = size/2;
+  const circumference = 2 * Math.PI * r;
+  const total = entries.reduce((s,e)=>s+e.value,0);
+  let offset = 0;
+  let circles = '';
+  if(total <= 0){
+    circles = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(0,0,0,0.07)" stroke-width="${stroke}"/>`;
+  }else{
+    entries.forEach(e => {
+      const frac = e.value / total;
+      const len = frac * circumference;
+      const gap = circumference - len;
+      circles += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${e.color}" stroke-width="${stroke}"
+        stroke-dasharray="${len} ${gap}" stroke-dashoffset="${-offset}" stroke-linecap="butt"/>`;
+      offset += len;
+    });
+  }
+  return `
+  <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="mx-auto">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(0,0,0,0.05)" stroke-width="${stroke}"/>
+    <g transform="rotate(-90 ${cx} ${cy})">${circles}</g>
+    <text x="${cx}" y="${cy-8}" text-anchor="middle" direction="rtl" style="unicode-bidi:plaintext" font-size="11" fill="#5A6672" font-family="inherit">${esc(centerLabel)}</text>
+    <text x="${cx}" y="${cy+14}" text-anchor="middle" direction="rtl" style="unicode-bidi:plaintext" font-size="17" font-weight="700" fill="#000000" font-family="inherit">${esc(centerValue)}</text>
+  </svg>`;
+}
+
+/* גרסה עם שתי סדרות (הוצאות באדום, הכנסות בירוק) — לעולם לא מקזזים זו מזו (בקשת המשתמש).
+   incomeValues אופציונלי: אם לא מועבר, מוצגת רק סדרת ההוצאות (תאימות לאחור). */
+function monthlyBarChartSVG(months, expenseValues, incomeValues, w, h){
+  w = w || 320; h = h || 130;
+  const pad = 18;
+  const hasIncome = Array.isArray(incomeValues);
+  const max = Math.max(1, ...expenseValues, ...(hasIncome ? incomeValues : []));
+  const bw = (w - pad*2) / months.length;
+  const groupW = hasIncome ? Math.min(26, bw*0.7) : Math.min(18, bw*0.5);
+  const barW = hasIncome ? Math.max(2, groupW/2 - 1) : groupW;
+  let bars = '';
+  months.forEach((m,i) => {
+    const gx = pad + i*bw + (bw-groupW)/2;
+    const eh = Math.max(expenseValues[i]>0?3:0, (expenseValues[i]/max) * (h - 28));
+    const ey = (h - 22) - eh;
+    bars += `<rect x="${gx}" y="${ey}" width="${barW}" height="${eh}" rx="${barW/2}" fill="#D92D20"/>`;
+    if(hasIncome){
+      const iv = incomeValues[i] || 0;
+      const ih = Math.max(iv>0?3:0, (iv/max) * (h - 28));
+      const iy = (h - 22) - ih;
+      bars += `<rect x="${gx+barW+2}" y="${iy}" width="${barW}" height="${ih}" rx="${barW/2}" fill="#0E9F6E"/>`;
+    }
+    bars += `<text x="${gx + groupW/2}" y="${h-8}" text-anchor="middle" direction="rtl" style="unicode-bidi:plaintext" font-size="9" fill="#5A6672" font-family="inherit">${esc(monthLabel(m).split(" '")[0])}</text>`;
+  });
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">${bars}</svg>`;
+}
+
+/* ============================= RENDER: HOME (סיכום החודש הנוכחי) ============================= */
+function changeHomeMonth(delta){
+  const cur = currentMonthKey();
+  let next = addMonths(UI.month, delta);
+  if(next > cur) next = cur;
+  UI.month = next;
+  UI.filters.day = null;
+  renderHome();
+}
+window.changeHomeMonth = changeHomeMonth;
+
+function renderHome(){
+  const ym = UI.month;
+  const isCurrentMonth = ym === currentMonthKey();
+  const f = UI.filters;
+  const monthExpensesAll = expensesForMonth(ym);
+  const monthExpenses = monthExpensesAll.filter(e => {
+    if(f.category!=='all' && e.category!==f.category) return false;
+    if(f.type!=='all' && (e.type||'expense')!==f.type) return false;
+    if(f.day && e.date!==f.day) return false;
+    if(f.search){
+      const s=f.search.toLowerCase();
+      const cat=catOf(e.category).name.toLowerCase();
+      const hay=((e.title||'')+' '+cat+' '+e.amount).toLowerCase();
+      if(!hay.includes(s)) return false;
+    }
+    return true;
+  });
+  const monthExpensesOnly = monthExpenses.filter(e => (e.type||'expense')!=='income');
+
+  const expenseTotal = monthExpensesAll.filter(e=>(e.type||'expense')!=='income').reduce((s,e)=>s+convert(e.amount,e.currency,DB.baseCurrency),0);
+  const incomeTotal = monthExpensesAll.filter(e=>e.type==='income').reduce((s,e)=>s+convert(e.amount,e.currency,DB.baseCurrency),0);
+
+  const byCat = {};
+  monthExpensesOnly.forEach(e => { const conv = convert(e.amount, e.currency, DB.baseCurrency); byCat[e.category] = (byCat[e.category]||0)+conv; });
+  const catEntries = Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  const catTotal = catEntries.reduce((s,[,v])=>s+v,0);
+  const doughnut = doughnutSVG(catEntries.map(([id,val])=>({value:val,color:catOf(id).hex})), 176, 'הוצאות החודש', fmtMoney(catTotal, DB.baseCurrency));
+  const catRows = catEntries.map(([id,amt])=>{
+    const c = catOf(id);
+    const p = catTotal>0 ? Math.round((amt/catTotal)*100) : 0;
+    return `
+    <div class="flex items-center gap-2 py-1.5 cursor-pointer" onclick="UI.filters.category = UI.filters.category==='${id}' ? 'all' : '${id}'; renderHome();">
+      <span class="w-7 h-7 flex items-center justify-center shrink-0" style="color:var(--color-accent)">${icon(c.icon,'icon-sm')}</span>
+      <div class="flex-1">
+        <div class="flex justify-between text-xs mb-1"><span class="text-dim ${f.category===id?'font-bold text-txt':''}">${c.name}</span><span class="text-dim">${fmtMoney(amt, DB.baseCurrency)} · ${p}%</span></div>
+        <div class="h-1.5 rounded-full bg-hair overflow-hidden"><div class="h-full rounded-full bar-fill" style="width:${p}%;background:${c.hex}"></div></div>
+      </div>
+    </div>`;
+  }).join('') || `<p class="text-xs text-dim py-2">אין הוצאות בפילטר הנוכחי.</p>`;
+
+  const header = `
+    <div class="sticky top-0 z-20 bg-bg/90 backdrop-blur px-5 pt-6 pb-3 border-b border-line">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-[11px] tracking-widest text-dim font-semibold no-tap">ניהול תקציב</p>
+          <h1 class="font-disp text-lg font-bold text-txt">בית</h1>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="navigate('search')" class="icon-btn w-9 h-9" aria-label="חיפוש">${icon('search','icon-sm')}</button>
+          <button onclick="navigate('receipts')" class="icon-btn w-9 h-9" aria-label="קבלות">${icon('camera','icon-sm')}</button>
+          <button onclick="navigate('settings')" class="icon-btn w-9 h-9" aria-label="הגדרות">${icon('gear','icon-sm')}</button>
+        </div>
+      </div>
+      <div class="flex items-center justify-between mt-3">
+        <button onclick="changeHomeMonth(-1)" class="icon-btn w-8 h-8" aria-label="חודש קודם">${icon('back','icon-sm')}</button>
+        <span class="text-sm font-bold text-txt">${monthFullLabel(ym)}</span>
+        <button onclick="changeHomeMonth(1)" class="icon-btn w-8 h-8 ${isCurrentMonth?'opacity-30 pointer-events-none':''}" style="transform:scaleX(-1)" aria-label="חודש הבא">${icon('back','icon-sm')}</button>
+      </div>
+    </div>`;
+
+  const totalCard = `
+    <div class="px-4 pt-4">
+      <div class="card shadow-stamp p-4">
+        <div class="flex justify-between items-baseline">
+          <div>
+            <p class="text-[11px] text-dim">סך כל ההוצאות · ${monthFullLabel(ym)}</p>
+            <p class="font-disp text-2xl font-bold text-txt">${fmtMoney(expenseTotal, DB.baseCurrency)}</p>
+          </div>
+          ${incomeTotal>0 ? `<div class="text-left"><p class="text-[11px] text-dim">הכנסות</p><p class="text-sm font-bold text-leaf">+${fmtMoney(incomeTotal, DB.baseCurrency)}</p></div>` : ''}
+        </div>
+      </div>
+    </div>`;
+
+  const dayTabs = dayTabsHTML(f.day);
+  const paymentBreakdown = paymentBreakdownHTML(monthExpenses);
+
+  const catCard = `
+    <div class="px-4 pt-3">
+      <div class="card shadow-stamp p-4">
+        <p class="text-xs font-bold text-dim mb-2">פילוח לפי קטגוריה</p>
+        ${doughnut}
+        <div class="mt-2">${catRows}</div>
+      </div>
+    </div>`;
+
+  const filterBar = `
+    <div class="px-4 mt-3">
+      <div class="grid grid-cols-2 gap-2">
+        <select class="mini text-xs border border-line rounded-xl px-3 py-2 bg-surface" onchange="UI.filters.category=this.value; renderHome();">
+          <option value="all" ${f.category==='all'?'selected':''}>כל הקטגוריות</option>
+          ${ALL_CATEGORIES().map(c=>`<option value="${c.id}" ${f.category===c.id?'selected':''}>${c.name}</option>`).join('')}
+        </select>
+        <select class="mini text-xs border border-line rounded-xl px-3 py-2 bg-surface" onchange="UI.filters.type=this.value; renderHome();">
+          <option value="all" ${f.type==='all'?'selected':''}>הוצאות והכנסות</option>
+          <option value="expense" ${f.type==='expense'?'selected':''}>הוצאות בלבד</option>
+          <option value="income" ${f.type==='income'?'selected':''}>הכנסות בלבד</option>
+        </select>
+      </div>
+      <div class="relative mt-2">
+        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-dim">${icon('search','icon-sm')}</span>
+        <input type="text" value="${esc(f.search)}" placeholder="חיפוש בהוצאות החודש..." oninput="UI.filters.search=this.value; renderHome();"
+          class="w-full text-xs border border-line rounded-xl pr-9 pl-3 py-2 bg-surface">
+      </div>
+      ${(f.category!=='all'||f.type!=='all'||f.search||f.day) ? `<button onclick="UI.filters=freshFilters(); renderHome();" class="mt-2 text-[11px] text-accent font-semibold underline">נקה סינון</button>` : ''}
+    </div>`;
+
+  const groups = {};
+  monthExpenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(e=>{(groups[e.date]=groups[e.date]||[]).push(e);});
+  const dateKeys = Object.keys(groups).sort((a,b)=>b.localeCompare(a));
+  const expenseHTML = dateKeys.length ? dateKeys.map(date => {
+    const rows = groups[date].map(e=>expenseRowHTML(e)).join('');
+    const dayTotal = dayTotalGlobal(date);
+    const dayIncome = dayIncomeGlobal(date);
+    const exceptional = isExceptionalDay(date);
+    return `
+    <div class="mt-4">
+      <div class="flex items-center justify-between px-1 mb-1.5">
+        <p class="text-[11px] font-bold ${exceptional?'text-brick':'text-dim'} no-tap">${fmtDateShort(date)}${exceptional ? ' · יום חריג' : ''}</p>
+        <span class="flex items-center gap-2">
+          <span class="text-[11px] font-bold ${exceptional?'text-brick':'text-dim'}">${fmtMoney(dayTotal, DB.baseCurrency)}</span>
+          ${dayIncome>0 ? `<span class="text-[11px] font-bold text-leaf">+${fmtMoney(dayIncome, DB.baseCurrency)}</span>` : ''}
+        </span>
+      </div>
+      <div class="card shadow-stamp divide-y divide-line overflow-hidden ${exceptional?'border-brick/50':''}">${rows}</div>
+    </div>`;
+  }).join('') : `
+    <div class="flex flex-col items-center text-center px-8 pt-10 gap-2">
+      <div class="icon-btn w-14 h-14">${icon('receipt','icon-lg')}</div>
+      <p class="text-sm text-dim">אין הוצאות החודש. נסה לשנות את הפילטרים או הוסף הוצאה חדשה.</p>
+    </div>`;
+
+  document.getElementById('app').innerHTML = header + totalCard + dayTabs + paymentBreakdown + catCard + filterBar + `<div class="px-4 pb-4">${expenseHTML}</div>` + fabHTML(`openExpenseModal(null)`) + bottomNavHTML('home');
+}
+window.renderHome = renderHome;
+
+function fabHTML(onclick){
+  return `
+  <button onclick="${onclick}" class="fab fixed bottom-24 left-6 z-30 w-14 h-14 rounded-full bg-gold text-white flex items-center justify-center active:scale-95 transition">${icon('plus','icon-lg')}</button>`;
+}
+
+/* ============================= BOTTOM NAVIGATION ============================= */
+function bottomNavHTML(activeKey){
+  const items = [
+    { key:'home',        label:'בית',      icon:'home',     action:"navigate('home')" },
+    { key:'stats',       label:'סיכום',    icon:'chart',    action:"navigate('stats')" },
+    { key:'map',         label:'מפה',      icon:'map',      action:"navigate('map')" },
+    { key:'investments', label:'השקעות',   icon:'trending', action:"navigate('investments')" },
+    { key:'planning',    label:'תכנון',    icon:'target',   action:"navigate('planning')" },
+  ];
+  const btns = items.map(it => {
+    const active = it.key === activeKey;
+    return `
+    <button onclick="${it.action}" class="relative flex-1 flex flex-col items-center justify-center gap-1 py-2 ${active ? 'text-hl' : 'text-dim'}">
+      ${active ? `<span class="absolute top-0 h-0.5 w-8 rounded-full" style="background:var(--color-highlight)"></span>` : ''}
+      ${icon(it.icon, 'icon-md')}
+      <span class="text-[10px] font-semibold">${it.label}</span>
+    </button>`;
+  }).join('');
+  return `
+  <div class="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto bg-surface/95 backdrop-blur border-t border-line flex items-stretch pb-[env(safe-area-inset-bottom)]">
+    ${btns}
+  </div>`;
+}
+
+/* ============================= 7-DAY TABS (תמיד 7 הימים האחרונים בפועל) ============================= */
+function last7Days(){
+  const out = [];
+  const now = new Date();
+  for(let i=0;i<7;i++){
+    const d = new Date(now);
+    d.setDate(d.getDate()-i);
+    out.push(d.toISOString().slice(0,10));
+  }
+  return out.reverse();
+}
+function dayTabLabel(iso, todayIso, yesterdayIso){
+  if(iso === todayIso) return 'היום';
+  if(iso === yesterdayIso) return 'אתמול';
+  const d = new Date(iso + 'T00:00:00');
+  return WEEKDAY_HE[d.getDay()];
+}
+function dayTabsHTML(selectedDay){
+  const today = todayStr();
+  const yest = new Date(); yest.setDate(yest.getDate()-1);
+  const yestIso = yest.toISOString().slice(0,10);
+  const days = last7Days();
+  const tabs = days.map(iso => {
+    const active = selectedDay === iso;
+    const total = dayTotalGlobal(iso);
+    const income = dayIncomeGlobal(iso);
+    const exceptional = isExceptionalDay(iso);
+    return `
+    <button onclick="UI.filters.day = UI.filters.day==='${iso}' ? null : '${iso}'; renderHome();"
+      class="shrink-0 flex flex-col items-center gap-0.5 px-3.5 py-2 whitespace-nowrap border-t-2 ${active ? 'border-accent' : 'border-transparent'}">
+      <span class="text-[11px] font-semibold" style="color:${exceptional ? 'var(--color-danger)' : 'var(--color-text)'}">${total > 0 ? fmtMoney(total, DB.baseCurrency) : '—'}</span>
+      ${income > 0 ? `<span class="text-[10px] font-semibold text-leaf">+${fmtMoney(income, DB.baseCurrency)}</span>` : ''}
+      <span class="text-xs font-semibold ${active ? 'text-txt' : (exceptional ? 'text-brick' : 'text-dim')}">${dayTabLabel(iso, today, yestIso)}</span>
+    </button>`;
+  }).join('');
+  return `
+  <div class="px-4 pt-3">
+    <p class="text-xs font-bold text-dim mb-1">7 ימים אחרונים</p>
+    <div class="flex gap-1 overflow-x-auto card">${tabs}</div>
+  </div>`;
+}
+
+/* ============================= PAYMENT METHOD BREAKDOWN (3 אמצעים בלבד) ============================= */
+function paymentBreakdownHTML(expenses){
+  const sums = { cash:0, credit:0, debit:0 };
+  expenses.filter(e => (e.type||'expense')!=='income').forEach(e => {
+    if(sums[e.source] === undefined) return;
+    sums[e.source] += convert(e.amount, e.currency, DB.baseCurrency);
+  });
+  const cards = [
+    { id:'cash', label:'מזומן', icon:'banknote' },
+    { id:'credit', label:'אשראי', icon:'card' },
+    { id:'debit', label:'דביט', icon:'card' },
+  ];
+  const items = cards.map(c => `
+    <div class="card p-3 flex flex-col items-center gap-1.5 flex-1">
+      <span class="text-dim">${icon(c.icon,'icon-md')}</span>
+      <p class="text-[11px] text-dim">${c.label}</p>
+      <p class="text-sm font-bold text-txt">${fmtMoney(sums[c.id], DB.baseCurrency)}</p>
+    </div>`).join('');
+  return `<div class="px-4 pt-3 flex gap-2">${items}</div>`;
+}
+
+/* ============================= EXPENSE ROW (מסמן חריגות ביום, סעיף 3) ============================= */
+function expenseRowHTML(e){
+  const c = catOf(e.category);
+  const s = srcOf(e.source);
+  const isIncome = e.type === 'income';
+  const showBase = e.currency !== DB.baseCurrency;
+  const converted = showBase ? convert(e.amount, e.currency, DB.baseCurrency) : null;
+  const ilsAmt = e.currency !== 'ILS' ? convert(e.amount, e.currency, 'ILS') : null;
+  const exceptional = !isIncome && isExceptionalDay(e.date);
+  return `
+  <div class="flex items-center gap-3 p-3 active:bg-hair ${exceptional ? 'bg-brick/5' : ''}" onclick="openExpenseModal('${e.id}')">
+    <div class="w-10 h-10 flex items-center justify-center shrink-0" style="${isIncome ? `color:#0E9F6E` : (exceptional ? `color:var(--color-danger)` : `color:var(--color-accent)`)}">${icon(isIncome?'wallet':c.icon,'icon-md')}</div>
+    <div class="flex-1 min-w-0">
+      <p class="text-sm font-semibold text-txt truncate">${esc(e.title) || c.name}</p>
+      <p class="text-[11px] text-dim">${c.name} · ${s.name}${e.image ? ' · קבלה מצורפת' : ''}${locLabelOf(e) ? ' · ' + esc(locLabelOf(e)) : ''}${exceptional ? ' · <span class="text-brick font-semibold">יום חריג</span>' : ''}</p>
+    </div>
+    <div class="text-right shrink-0">
+      <p class="text-sm font-bold ${isIncome ? 'text-leaf' : (exceptional ? 'text-brick' : 'text-txt')}">${isIncome?'+':''}${fmtMoney(e.amount, e.currency)}</p>
+      ${showBase ? `<p class="text-[11px] text-dim">≈ ${fmtMoney(converted, DB.baseCurrency)}</p>` : ''}
+      ${ilsAmt!==null ? `<p class="text-[10px] text-dim/70">≈ ${fmtMoney(ilsAmt, 'ILS')}</p>` : ''}
+    </div>
+  </div>`;
+}
+
+/* ============================= SEARCH (גלובלי, ללא טיולים) ============================= */
+function renderSearch(){
+  const header = `
+    <div class="sticky top-0 z-20 bg-bg/90 backdrop-blur px-4 pt-6 pb-3 border-b border-line">
+      <div class="flex items-center gap-2">
+        <button onclick="navigate('home')" class="icon-btn w-9 h-9 shrink-0" aria-label="חזרה">${icon('back','icon-sm')}</button>
+        <div class="relative flex-1">
+          <span class="absolute right-3 top-1/2 -translate-y-1/2 text-dim">${icon('search','icon-sm')}</span>
+          <input id="globalSearchInput" type="text" value="${esc(UI.filters.search)}" placeholder="חיפוש הוצאה לפי שם, סכום או קטגוריה..."
+            oninput="UI.filters.search=this.value; renderSearchResultsOnly();"
+            class="w-full border border-line rounded-xl pr-9 pl-4 py-2.5 text-sm bg-surface" autofocus>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById('app').innerHTML = header + `<div id="searchResults" class="px-4 pt-3"></div>`;
+  renderSearchResultsOnly();
+  const el = document.getElementById('globalSearchInput');
+  el.focus();
+  el.selectionStart = el.selectionEnd = el.value.length;
+}
+function renderSearchResultsOnly(){
+  const q = (UI.filters.search||'').trim().toLowerCase();
+  const box = document.getElementById('searchResults');
+  if(!box) return;
+  if(!q){ box.innerHTML = `<p class="text-center text-sm text-dim pt-10">הקלד/י כדי לחפש הוצאות</p>`; return; }
+  let results = DB.expenses.filter(e => {
+    const cat = catOf(e.category).name.toLowerCase();
+    const hay = ((e.title||'') + ' ' + cat + ' ' + e.amount).toLowerCase();
+    return hay.includes(q);
+  });
+  results.sort((a,b)=> b.date.localeCompare(a.date));
+  if(results.length===0){ box.innerHTML = `<p class="text-center text-sm text-dim pt-10">לא נמצאו תוצאות עבור "${esc(UI.filters.search)}"</p>`; return; }
+  box.innerHTML = `<div class="card shadow-stamp divide-y divide-line overflow-hidden">` +
+    results.map(e => {
+      const c = catOf(e.category);
+      return `
+      <div class="flex items-center gap-3 p-3 active:bg-hair cursor-pointer" onclick="openExpenseModal('${e.id}')">
+        <div class="w-10 h-10 flex items-center justify-center shrink-0" style="color:var(--color-accent)">${icon(c.icon,'icon-md')}</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold text-txt truncate">${esc(e.title) || c.name}</p>
+          <p class="text-[11px] text-dim">${c.name} · ${fmtDateShort(e.date)}</p>
+        </div>
+        <p class="text-sm font-bold ${(e.type==='income') ? 'text-leaf' : 'text-txt'} shrink-0">${(e.type==='income'?'+':'')}${fmtMoney(e.amount, e.currency)}</p>
+      </div>`;
+    }).join('') + `</div>`;
+}
+window.renderSearchResultsOnly = renderSearchResultsOnly;
+
+/* ============================= RECEIPTS GALLERY ============================= */
+function handleQuickReceiptCapture(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 900;
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      pendingReceiptImage = canvas.toDataURL('image/jpeg', 0.72);
+      openExpenseModal(null);
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+window.handleQuickReceiptCapture = handleQuickReceiptCapture;
+
+function renderReceipts(){
+  const withImages = DB.expenses.filter(e=>e.image).sort((a,b)=>b.date.localeCompare(a.date));
+
+  const header = `
+    <div class="sticky top-0 z-20 bg-bg/90 backdrop-blur px-4 pt-6 pb-3 border-b border-line flex items-center gap-2">
+      <button onclick="navigate('home')" class="icon-btn w-9 h-9" aria-label="חזרה">${icon('back','icon-sm')}</button>
+      <h1 class="font-disp text-lg font-bold text-txt flex-1">קבלות</h1>
+    </div>`;
+
+  let body;
+  if(withImages.length === 0){
+    body = `
+      <div class="flex flex-col items-center text-center px-8 pt-20 gap-3">
+        <div class="icon-btn w-16 h-16">${icon('camera','icon-lg')}</div>
+        <h2 class="font-disp text-lg font-bold text-txt">אין עדיין קבלות</h2>
+        <p class="text-sm text-dim">צלם או העלה תמונת קבלה כדי לשמור אותה כאן לצד ההוצאה המתאימה.</p>
+      </div>`;
+  }else{
+    const groups = {};
+    withImages.forEach(e => { (groups[e.date] = groups[e.date]||[]).push(e); });
+    const dateKeys = Object.keys(groups).sort((a,b)=>b.localeCompare(a));
+    const sections = dateKeys.map(date => {
+      const items = groups[date].map(e => {
+        const c = catOf(e.category);
+        return `
+        <div class="relative rounded-xl overflow-hidden aspect-square cursor-pointer border border-line" onclick="openExpenseModal('${e.id}')" style="background-image:url('${e.image}');background-size:cover;background-position:center;">
+          <div class="absolute top-1.5 right-1.5 flex items-center gap-1 bg-black/55 backdrop-blur rounded-lg px-1.5 py-1 text-white/90">
+            ${icon(c.icon,'icon-sm')}
+          </div>
+          <div class="absolute inset-x-0 bottom-0 p-2" style="background:linear-gradient(to top, rgba(10,14,20,0.86), rgba(18,20,32,0));">
+            <p class="text-[11px] font-bold text-white truncate">${fmtMoney(e.amount, e.currency)}</p>
+            <p class="text-[9px] text-white/70 truncate">${c.name} · ${fmtDate(e.date)}</p>
+          </div>
+        </div>`;
+      }).join('');
+      return `
+      <div class="mt-5">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="text-xs font-bold text-txt whitespace-nowrap">${fmtDateShort(date)}</span>
+          <span class="text-[10px] text-dim whitespace-nowrap">${groups[date].length} קבלות</span>
+          <span class="flex-1 h-px" style="background:var(--color-border)"></span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">${items}</div>
+      </div>`;
+    }).join('');
+    body = `<div class="px-4 pb-4">${sections}</div>`;
+  }
+
+  document.getElementById('app').innerHTML = header + body + `
+    <button onclick="openReceiptSourceSheet()" class="fab fixed bottom-24 left-6 z-30 w-14 h-14 rounded-full bg-gold text-white flex items-center justify-center active:scale-95 transition" aria-label="הוספת קבלה">
+      ${icon('camera','icon-lg')}
+    </button>` + bottomNavHTML('receipts');
+}
+
+function openReceiptSourceSheet(){
+  document.getElementById('modalRoot').innerHTML = modalShell(`
+    <div class="px-5 pt-4 pb-6 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-disp text-lg font-bold text-txt">הוספת קבלה</h2>
+        <button type="button" onclick="closeModal()" class="icon-btn w-8 h-8" aria-label="סגירה">${icon('close','icon-md')}</button>
+      </div>
+      <p class="text-xs text-dim">בחר כיצד להוסיף את הקבלה</p>
+
+      <label class="card p-4 flex items-center gap-3 cursor-pointer">
+        <span class="icon-btn w-10 h-10 shrink-0">${icon('image','icon-lg')}</span>
+        <span class="min-w-0">
+          <span class="text-sm font-semibold text-txt block">בחירה מהגלריה</span>
+          <span class="text-[11px] text-dim block">העלאת תמונה או קובץ שכבר שמור במכשיר</span>
+        </span>
+        <input type="file" accept="image/*" class="hidden" onchange="handleQuickReceiptCapture(event)">
+      </label>
+
+      <label class="card p-4 flex items-center gap-3 cursor-pointer">
+        <span class="icon-btn w-10 h-10 shrink-0">${icon('camera','icon-lg')}</span>
+        <span class="min-w-0">
+          <span class="text-sm font-semibold text-txt block">צילום עכשיו</span>
+          <span class="text-[11px] text-dim block">פתיחת המצלמה לצילום הקבלה בזמן אמת</span>
+        </span>
+        <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleQuickReceiptCapture(event)">
+      </label>
+    </div>`);
+}
+window.openReceiptSourceSheet = openReceiptSourceSheet;
+
+/* ============================= RENDER: STATS (עמוד סיכום, סעיף 6) ============================= */
+function changeStatsMonth(delta){
+  const cur = currentMonthKey();
+  let next = addMonths(UI.statsMonth, delta);
+  if(next > cur) next = cur;
+  UI.statsMonth = next;
+  renderStats();
+}
+window.changeStatsMonth = changeStatsMonth;
+
+function calendarGridHTML(ym){
+  const [y,m] = ym.split('-').map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const startDow = new Date(y, m-1, 1).getDay();
+  const today = todayStr();
+  let out = '';
+  for(let i=0;i<startDow;i++) out += `<div></div>`;
+  for(let d=1; d<=daysInMonth; d++){
+    const iso = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const total = dayTotalGlobal(iso);
+    const income = dayIncomeGlobal(iso);
+    const exceptional = total>0 && isExceptionalDay(iso);
+    const isFuture = iso > today;
+    const isToday = iso === today;
+    let cls = 'border-line/60 bg-surface2/30 text-dim';
+    if(isFuture) cls = 'border-line/30 bg-transparent text-dim/30';
+    else if(exceptional) cls = 'border-brick bg-brick/10 text-brick font-bold';
+    else if(isToday) cls = 'border-accent bg-accent/10 text-txt font-bold';
+    else if(total>0) cls = 'border-accent/40 bg-accent/5 text-txt';
+    /* הוצאה והכנסה מוצגות זו לצד זו ולעולם לא מקוזזות זו מזו — נקודה ירוקה מציינת יום עם הכנסה */
+    out += `<div ${(total>0||income>0) ? `onclick="UI.month='${ym}';UI.filters.day='${iso}';navigate('home')"` : ''} class="relative aspect-square rounded-md border flex flex-col items-center justify-center ${cls} ${(total>0||income>0)?'cursor-pointer':''}">
+      ${income>0 ? `<span class="absolute top-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-leaf"></span>` : ''}
+      <span class="text-[10px] leading-none">${d}</span>
+      ${total>0 ? `<span class="text-[7px] leading-none mt-0.5 truncate max-w-full px-0.5">${Math.round(total)}</span>` : ''}
+    </div>`;
+  }
+  return out;
+}
+
+function calendarCardHTML(ym){
+  const isCur = ym === currentMonthKey();
+  const grid = calendarGridHTML(ym);
+  return `
+  <div class="card shadow-stamp mt-3 p-4">
+    <div class="flex items-center justify-between mb-2">
+      <button onclick="changeStatsMonth(-1)" class="icon-btn w-7 h-7" aria-label="חודש קודם">${icon('back','icon-sm')}</button>
+      <p class="text-xs font-bold text-dim">${monthFullLabel(ym)} · תצוגת ימים</p>
+      <button onclick="changeStatsMonth(1)" class="icon-btn w-7 h-7 ${isCur?'opacity-30 pointer-events-none':''}" style="transform:scaleX(-1)" aria-label="חודש הבא">${icon('back','icon-sm')}</button>
+    </div>
+    <div class="grid grid-cols-7 gap-1 text-center text-[9px] text-dim mb-1">
+      ${WEEKDAY_SHORT.map(w=>`<div>${w}</div>`).join('')}
+    </div>
+    <div class="grid grid-cols-7 gap-1">${grid}</div>
+    <p class="text-[10px] text-dim mt-2 flex items-center gap-1.5">
+      <span class="inline-block w-2.5 h-2.5 rounded-sm bg-brick/70 shrink-0"></span>
+      <span>יום חריג — מעל 2,000 ₪ ביום, או 150%+ מהממוצע היומי באותו שבוע</span>
+    </p>
+    <p class="text-[10px] text-dim mt-1 flex items-center gap-1.5">
+      <span class="inline-block w-2 h-2 rounded-full bg-leaf shrink-0"></span>
+      <span>נקודה ירוקה — יום עם הכנסה (מוצגת בנפרד, לא מקוזזת מההוצאות)</span>
+    </p>
+  </div>`;
+}
+
+function renderStats(){
+  const dc = DB.displayCurrency;
+  const allExpenses = DB.expenses;
+
+  const byCat = {};
+  allExpenses.filter(e => (e.type||'expense')!=='income').forEach(e => {
+    const conv = convert(e.amount, e.currency, dc);
+    byCat[e.category] = (byCat[e.category]||0) + conv;
+  });
+  const catEntries = Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  const catTotal = catEntries.reduce((s,[,v])=>s+v,0);
+  const doughnut = doughnutSVG(catEntries.map(([id,val]) => ({ value:val, color:catOf(id).hex })), 176, 'סה"כ הוצאות', fmtMoney(catTotal, dc));
+  const catRows = catEntries.map(([id,amt])=>{
+    const c = catOf(id);
+    const p = catTotal>0 ? Math.round((amt/catTotal)*100) : 0;
+    return `
+    <div class="flex items-center gap-2 py-1.5">
+      <span class="w-7 h-7 flex items-center justify-center shrink-0" style="color:var(--color-accent)">${icon(c.icon,'icon-sm')}</span>
+      <div class="flex-1">
+        <div class="flex justify-between text-xs mb-1">
+          <span class="text-dim">${c.name}</span>
+          <span class="text-dim">${fmtMoney(amt, dc)} · ${p}%</span>
+        </div>
+        <div class="h-1.5 rounded-full bg-hair overflow-hidden">
+          <div class="h-full rounded-full bar-fill" style="width:${p}%;background:${c.hex}"></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('') || `<p class="text-xs text-dim py-2">אין נתונים עדיין.</p>`;
+
+  /* מגמה חודשית: הוצאות והכנסות מוצגות זו לצד זו (לא מקוזזות!) — אם בחודש מסוים יש
+     הוצאה 100 והכנסה 100, שתי העמודות יוצגו במלואן ולא יתבטלו זו את זו. */
+  const monthExpMap = {}; const monthIncMap = {};
+  allExpenses.forEach(e => {
+    const ym = e.date.slice(0,7);
+    const conv = convert(e.amount, e.currency, dc);
+    if((e.type||'expense')==='income') monthIncMap[ym] = (monthIncMap[ym]||0) + conv;
+    else monthExpMap[ym] = (monthExpMap[ym]||0) + conv;
+  });
+  const monthKeys = [...new Set([...Object.keys(monthExpMap), ...Object.keys(monthIncMap)])].sort();
+  const monthlyChart = monthKeys.length
+    ? monthlyBarChartSVG(monthKeys, monthKeys.map(k=>monthExpMap[k]||0), monthKeys.map(k=>monthIncMap[k]||0))
+    : `<p class="text-xs text-dim py-4 text-center">אין מספיק נתונים למגמה חודשית.</p>`;
+
+  /* פילוח הכנסות — עוגה נפרדת, בקשת המשתמש */
+  const byInc = {};
+  allExpenses.filter(e => e.type==='income').forEach(e => {
+    const conv = convert(e.amount, e.currency, dc);
+    byInc[e.category] = (byInc[e.category]||0) + conv;
+  });
+  const incEntries = Object.entries(byInc).sort((a,b)=>b[1]-a[1]);
+  const incTotal = incEntries.reduce((s,[,v])=>s+v,0);
+  const incDoughnut = doughnutSVG(incEntries.map(([id,val]) => ({ value:val, color:catOf(id).hex })), 176, 'סה"כ הכנסות', fmtMoney(incTotal, dc));
+  const incRows = incEntries.map(([id,amt])=>{
+    const c = catOf(id);
+    const p = incTotal>0 ? Math.round((amt/incTotal)*100) : 0;
+    return `
+    <div class="flex items-center gap-2 py-1.5">
+      <span class="w-7 h-7 flex items-center justify-center shrink-0" style="color:var(--color-success)">${icon(c.icon,'icon-sm')}</span>
+      <div class="flex-1">
+        <div class="flex justify-between text-xs mb-1">
+          <span class="text-dim">${c.name}</span>
+          <span class="text-dim">${fmtMoney(amt, dc)} · ${p}%</span>
+        </div>
+        <div class="h-1.5 rounded-full bg-hair overflow-hidden">
+          <div class="h-full rounded-full bar-fill" style="width:${p}%;background:${c.hex}"></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('') || `<p class="text-xs text-dim py-2">אין הכנסות עדיין.</p>`;
+
+  const totalAll = allExpenses.filter(e=>(e.type||'expense')!=='income').reduce((s,e)=>s+convert(e.amount,e.currency,dc),0);
+  const currencyOptions = CURRENCIES.map(c => `<option value="${c.code}" ${c.code===dc?'selected':''}>${c.code} — ${c.name}</option>`).join('');
+
+  const header = `
+    <div class="sticky top-0 z-20 bg-bg/90 backdrop-blur px-4 pt-6 pb-3 border-b border-line flex items-center gap-2">
+      <button onclick="navigate('home')" class="icon-btn w-9 h-9" aria-label="חזרה">${icon('back','icon-sm')}</button>
+      <h1 class="font-disp text-lg font-bold text-txt flex-1">סיכום</h1>
+      <button onclick="exportAllCSV()" class="icon-btn w-9 h-9" aria-label="ייצוא CSV">${icon('download','icon-sm')}</button>
+    </div>`;
+
+  const body = `
+    <div class="px-4 pt-4">
+      <div class="card shadow-stamp p-4">
+        <p class="text-[11px] text-dim">סך כל ההוצאות (מאז ומתמיד)</p>
+        <p class="font-disp text-2xl font-bold text-txt">${fmtMoney(totalAll, dc)}</p>
+        <label class="text-[11px] text-dim mt-2 block">הצג במטבע:
+          <select onchange="DB.displayCurrency=this.value; saveDB(); renderStats();" class="mt-1 w-full bg-surface border border-line rounded-lg px-2 py-1.5 text-txt text-sm">
+            ${currencyOptions}
+          </select>
+        </label>
+      </div>
+      <div class="card shadow-stamp mt-3 p-4">
+        <p class="text-xs font-bold text-dim mb-2">פילוח קטגוריות (הוצאות)</p>
+        ${doughnut}
+        <div class="mt-2">${catRows}</div>
+      </div>
+      <div class="card shadow-stamp mt-3 p-4">
+        <p class="text-xs font-bold text-dim mb-2">פילוח הכנסות</p>
+        ${incDoughnut}
+        <div class="mt-2">${incRows}</div>
+      </div>
+      <div class="card shadow-stamp mt-3 p-4">
+        <div class="flex items-center justify-between mb-1">
+          <p class="text-xs font-bold text-dim">מגמה חודשית</p>
+          <span class="flex items-center gap-2 text-[10px] text-dim">
+            <span class="flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-sm bg-brick"></span>הוצאות</span>
+            <span class="flex items-center gap-1"><span class="inline-block w-2 h-2 rounded-sm bg-leaf"></span>הכנסות</span>
+          </span>
+        </div>
+        ${monthlyChart}
+      </div>
+      ${calendarCardHTML(UI.statsMonth)}
+      ${dailyTrendHTML(dc)}
+    </div>`;
+
+  document.getElementById('app').innerHTML = header + body + bottomNavHTML('stats');
+}
+
+/* ============================= DAILY SPENDING TREND ============================= */
+function dailyTrendHTML(displayCurrency){
+  const expenses = DB.expenses.filter(e => (e.type||'expense')!=='income');
+  if(expenses.length === 0){
+    return `
+    <div class="card mt-3 p-4">
+      <p class="text-xs font-bold text-dim mb-1">מגמת הוצאות יומית</p>
+      <p class="text-xs text-dim py-3 text-center">אין עדיין הוצאות להצגה.</p>
+    </div>`;
+  }
+
+  const dates = expenses.map(e => e.date).sort();
+  const firstDate = dates[0];
+  const lastDate = dates[dates.length-1];
+  const today = todayStr();
+  const endDate = lastDate > today ? lastDate : today;
+
+  const byDay = {};
+  expenses.forEach(e => { byDay[e.date] = (byDay[e.date]||0) + convert(e.amount, e.currency, displayCurrency); });
+
+  const rows = [];
+  let cursor = new Date(firstDate + 'T00:00:00');
+  const stop = new Date(endDate + 'T00:00:00');
+  let guard = 0;
+  while(cursor <= stop && guard < 1000){
+    const iso = cursor.toISOString().slice(0,10);
+    rows.push({ iso, amount: byDay[iso] || 0 });
+    cursor.setDate(cursor.getDate()+1);
+    guard++;
+  }
+  rows.reverse();
+
+  const max = Math.max(1, ...rows.map(r => r.amount));
+  const SEGMENTS = 8;
+
+  const list = rows.map(r => {
+    const d = new Date(r.iso + 'T00:00:00');
+    const weekday = WEEKDAY_HE[d.getDay()];
+    const dateLabel = d.toLocaleDateString('he-IL', { day:'numeric', month:'short' });
+    const filled = r.amount > 0 ? Math.max(1, Math.round((r.amount / max) * SEGMENTS)) : 0;
+    const isToday = r.iso === today;
+    const exceptional = r.amount > 0 && isExceptionalDay(r.iso);
+    let bar = '';
+    for(let i=0;i<SEGMENTS;i++){
+      bar += `<span class="inline-block rounded-[2px]" style="width:6px;height:12px;background:${i < filled ? (exceptional ? 'var(--color-danger)' : 'var(--color-accent)') : 'rgba(0,0,0,0.10)'}"></span>`;
+    }
+    return `
+    <div class="flex items-center gap-2 py-2 border-b last:border-0" style="border-color:var(--color-border)">
+      <span class="text-xs ${isToday ? 'text-txt font-bold' : (exceptional ? 'text-brick font-bold' : 'text-dim')} w-14 shrink-0">${isToday ? 'היום' : weekday}</span>
+      <span class="text-xs text-dim w-16 shrink-0">${dateLabel}</span>
+      <span class="text-xs font-bold ${r.amount > 0 ? (exceptional ? 'text-brick' : 'text-txt') : 'text-dim'} flex-1 min-w-0 truncate">${fmtMoney(r.amount, displayCurrency)}</span>
+      <span class="flex gap-0.5 shrink-0" dir="ltr">${bar}</span>
+    </div>`;
+  }).join('');
+
+  return `
+  <div class="card mt-3 p-4">
+    <div class="flex items-center justify-between mb-1">
+      <p class="text-xs font-bold text-dim">מגמת הוצאות יומית</p>
+      <span class="text-[10px] text-dim">${rows.length} ימים</span>
+    </div>
+    <div class="overflow-y-auto" style="max-height:280px">${list}</div>
+  </div>`;
+}
+
+/* ============================= RENDER: SETTINGS ============================= */
+function renderSettings(){
+  const rateRows = CURRENCIES.map(c => `
+    <div class="flex items-center justify-between gap-2 py-1.5 border-b border-line last:border-0">
+      <div class="min-w-0 flex-1">
+        <span class="text-xs font-semibold text-txt/80">${c.code}</span>
+        <span class="text-[11px] text-dim truncate block">${c.name}</span>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <span class="text-[10px] text-dim">1=</span>
+        <input type="number" step="0.0001" value="${DB.rates[c.code] ?? c.usd}"
+          onchange="DB.rates['${c.code}']=parseFloat(this.value)||0; DB.ratesSource='manual'; DB.ratesUpdatedAt=Date.now(); saveDB(); toast('שער החליפין עודכן ידנית');"
+          class="w-16 text-xs border border-line rounded-lg px-1.5 py-1 text-left bg-input">
+        <span class="text-[10px] text-dim">USD</span>
+      </div>
+    </div>`).join('');
+
+  const baseCurrencyOptions = CURRENCIES.map(c => `<option value="${c.code}" ${c.code===DB.baseCurrency?'selected':''}>${c.code} — ${c.name}</option>`).join('');
+
+  const customCatRows = (DB.customCategories||[]).length ? (DB.customCategories||[]).map(c => `
+    <div class="flex items-center gap-2 py-1.5 border-b border-line last:border-0">
+      <span class="w-7 h-7 flex items-center justify-center shrink-0 rounded-lg" style="color:${c.hex};background:${c.hex}1A">${icon(c.icon,'icon-sm')}</span>
+      <div class="flex-1 min-w-0">
+        <p class="text-xs font-semibold text-txt truncate">${esc(c.name)}</p>
+        <p class="text-[10px] text-dim">${c.type==='income' ? 'הכנסה' : 'הוצאה'}</p>
+      </div>
+      <button onclick="deleteCustomCategory('${c.id}')" class="icon-btn w-7 h-7 text-brick shrink-0" aria-label="מחיקה">${icon('trash','icon-sm')}</button>
+    </div>`).join('') : `<p class="text-[11px] text-dim py-1">לא נוספו קטגוריות מותאמות אישית עדיין.</p>`;
+
+  const lastSyncLabel = DB.settings.lastSyncAt ? fmtDateTime(DB.settings.lastSyncAt) : 'מעולם לא סונכרן';
+
+  const header = `
+    <div class="sticky top-0 z-20 bg-bg/90 backdrop-blur px-4 pt-6 pb-3 border-b border-line flex items-center gap-2">
+      <button onclick="navigate('home')" class="icon-btn w-9 h-9" aria-label="חזרה">${icon('back','icon-sm')}</button>
+      <h1 class="font-disp text-lg font-bold text-txt">הגדרות</h1>
+    </div>`;
+
+  const body = `
+    <div class="px-4 pt-4 pb-8">
+      <div class="card shadow-stamp p-4">
+        <p class="text-xs font-bold text-dim mb-2">מטבע בסיס</p>
+        <select onchange="DB.baseCurrency=this.value; saveDB(); toast('מטבע הבסיס עודכן'); if(UI.view==='settings') renderSettings();" class="w-full bg-surface border border-line rounded-lg px-2 py-2 text-txt text-sm">
+          ${baseCurrencyOptions}
+        </select>
+        <p class="text-[11px] text-dim mt-1">כל הסיכומים באפליקציה (בית, סיכום, חריגות) יוצגו במטבע הזה כברירת מחדל.</p>
+      </div>
+
+      <div class="card shadow-stamp mt-3 p-4">
+        <div class="flex items-center justify-between mb-1">
+          <p class="text-xs font-bold text-dim">שערי חליפין</p>
+          <button onclick="syncRates(false)" class="flex items-center gap-1 text-[11px] text-gold border border-gold/30 rounded-lg px-2.5 py-1">${icon('refresh','icon-sm')} רענון אונליין</button>
+        </div>
+        <p class="text-[11px] text-dim mb-1">${ratesAgeLabel()}</p>
+        <p class="text-[11px] text-dim mb-2">כשיש אינטרנט, האפליקציה מסנכרנת שערים עדכניים אוטומטית. ללא חיבור, נעשה שימוש בשערים השמורים במכשיר — וניתן תמיד לערוך ידנית.</p>
+        ${rateRows}
+      </div>
+
+      <div class="card shadow-stamp mt-3 p-4">
+        <p class="text-xs font-bold text-dim mb-2">גיבוי ושחזור נתונים</p>
+        <div class="flex flex-col gap-2">
+          <button onclick="exportData()" class="bg-gold text-white rounded-xl py-2.5 text-sm font-semibold flex items-center justify-center gap-2">${icon('download','icon-sm')} ייצוא נתונים (JSON)</button>
+          <button onclick="exportAllCSV()" class="bg-surface2 border border-line rounded-xl py-2.5 text-sm font-semibold flex items-center justify-center gap-2">${icon('receipt','icon-sm')} ייצוא כל ההוצאות ל-CSV</button>
+          <label class="bg-surface2 border border-line rounded-xl py-2.5 text-sm font-semibold text-center cursor-pointer flex items-center justify-center gap-2">
+            ${icon('upload','icon-sm')} ייבוא נתונים מקובץ JSON
+            <input type="file" accept="application/json" class="hidden" onchange="importData(event)">
+          </label>
+          <button onclick="resetData()" class="text-brick text-sm font-semibold py-2 flex items-center justify-center gap-2">${icon('trash','icon-sm')} איפוס כל הנתונים</button>
+        </div>
+      </div>
+
+      <div class="card shadow-stamp mt-3 p-4">
+        <p class="text-xs font-bold text-dim mb-2 flex items-center gap-1.5">${icon('ai','icon-sm')} מפתח AI (Gemini)</p>
+        <p class="text-[11px] text-dim mb-2">משמש להוספה מהירה עם AI במסך הוצאה חדשה (זיהוי סכום, קטגוריה, אמצעי תשלום ותיאור מטקסט חופשי). ללא מפתח, יתבצע זיהוי מקומי מבוסס מילות-מפתח בלבד.</p>
+        <div class="flex gap-2">
+          <input id="aiKeyInput" type="password" value="${esc(DB.settings.aiApiKey||'')}" placeholder="הדבק כאן מפתח Gemini API" class="flex-1 border border-line rounded-xl px-3 py-2 text-sm bg-input" dir="ltr">
+          <button onclick="saveAiKey()" class="btn-secondary px-4 py-2 text-xs shrink-0">שמירה</button>
+        </div>
+        <p class="text-[10px] text-dim mt-2">המפתח נשמר במכשיר בלבד (localStorage) ומשמש לקריאות ישירות מהדפדפן אל Gemini API — הוא גלוי בקוד הצד-לקוח, כמקובל באפליקציית single-file אישית.</p>
+      </div>
+
+      <div class="card shadow-stamp mt-3 p-4">
+        <div class="flex items-center justify-between mb-2">
+          <p class="text-xs font-bold text-dim flex items-center gap-1.5">${icon('gear','icon-sm')} קטגוריות מותאמות אישית</p>
+          <button onclick="openCustomCategoryModal()" class="flex items-center gap-1 text-[11px] text-gold border border-gold/30 rounded-lg px-2.5 py-1">${icon('plus','icon-sm')} הוספה</button>
+        </div>
+        <p class="text-[11px] text-dim mb-2">קטגוריות שתוסיפו כאן יופיעו לצד הקטגוריות המובנות בכל מקום באפליקציה — בהוספת הוצאה/הכנסה, בתכנון ובדוחות.</p>
+        ${customCatRows}
+      </div>
+
+      <div class="card shadow-stamp mt-3 p-4">
+        <div class="flex items-center justify-between mb-1">
+          <p class="text-xs font-bold text-dim flex items-center gap-1.5">${icon('refresh','icon-sm')} סנכרון ענן (Supabase)</p>
+          ${syncStatusChipHTML()}
+        </div>
+        <p class="text-[11px] text-dim mb-2">האפליקציה פועלת תמיד קודם כל מקומית (offline-first) — חיבור ל-Supabase הוא תוספת אופציונלית לגיבוי ולסנכרון בין מכשירים, לא תלות.</p>
+        <div class="flex flex-col gap-2">
+          <div class="field">
+            <label class="text-xs font-semibold text-dim">Supabase Project URL</label>
+            <input id="supabaseUrlInput" type="text" value="${esc(DB.settings.supabaseUrl||'')}" placeholder="https://xxxx.supabase.co" class="border border-line rounded-xl px-3 py-2 text-sm bg-input" dir="ltr">
+          </div>
+          <div class="field">
+            <label class="text-xs font-semibold text-dim">Supabase anon key</label>
+            <input id="supabaseKeyInput" type="password" value="${esc(DB.settings.supabaseKey||'')}" placeholder="anon public key" class="border border-line rounded-xl px-3 py-2 text-sm bg-input" dir="ltr">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 mt-3">
+          <button onclick="saveSupabaseConfig()" class="bg-gold text-white rounded-xl py-2.5 text-sm font-semibold">שמירה וחיבור</button>
+          <button onclick="syncNow(false)" class="btn-secondary py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5" ${supabaseConfigured() ? '' : 'disabled'}>${icon('refresh','icon-sm')} סנכרון עכשיו</button>
+        </div>
+        ${supabaseConfigured() ? `<button onclick="disconnectSupabase()" class="w-full text-brick text-xs font-semibold py-2 mt-1">ניתוק מ-Supabase</button>` : ''}
+        <p class="text-[10px] text-dim mt-2">סנכרון אחרון: ${lastSyncLabel}</p>
+        <p class="text-[10px] text-dim mt-1">ה-URL ומפתח ה-anon נשמרים במכשיר בלבד ומשמשים לקריאות ישירות מהדפדפן אל Supabase — גלויים בקוד הצד-לקוח, כמקובל באפליקציית single-file אישית. יש להשאיר את מדיניות ה-RLS בפרויקט ה-Supabase שלכם מוגבלת לשימוש אישי בלבד.</p>
+      </div>
+
+      <p class="text-center text-[11px] text-dim/60 mt-6">ניהול תקציב · פועל ללא אינטרנט, מסתנכרן כשיש חיבור</p>
+    </div>`;
+
+  document.getElementById('app').innerHTML = header + body;
+}
+
+/* ============================= EXPORT / IMPORT ============================= */
+function exportData(){
+  const blob = new Blob([JSON.stringify(DB, null, 2)], {type:'application/json'});
+  downloadBlob(blob, 'budget-backup-' + todayStr() + '.json');
+  toast('הקובץ נשמר להורדות');
+}
+function csvEscape(v){
+  const s = String(v===undefined||v===null ? '' : v);
+  if(/[",\n]/.test(s)) return '"' + s.replace(/"/g,'""') + '"';
+  return s;
+}
+function rowsToCSV(headers, rows){
+  const lines = [headers.map(csvEscape).join(',')];
+  rows.forEach(r => lines.push(r.map(csvEscape).join(',')));
+  return '﻿' + lines.join('\r\n');
+}
+function downloadBlob(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+function exportAllCSV(){
+  const headers = ['תאריך','קטגוריה','סוג','תיאור','סכום','מטבע', 'סכום ב-'+DB.baseCurrency, 'סכום בשקלים', 'אמצעי תשלום','מיקום','קו רוחב','קו אורך'];
+  const rows = DB.expenses.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(e => [
+    e.date, catOf(e.category).name, e.type==='income'?'הכנסה':'הוצאה', e.title||'', e.amount, e.currency,
+    convert(e.amount, e.currency, DB.baseCurrency).toFixed(2), convert(e.amount, e.currency, 'ILS').toFixed(2),
+    srcOf(e.source).name, (e.location && e.location.label) || '', hasCoords(e) ? e.location.lat : '', hasCoords(e) ? e.location.lng : ''
+  ]);
+  const csv = rowsToCSV(headers, rows);
+  downloadBlob(new Blob([csv], {type:'text/csv;charset=utf-8'}), `expenses-${todayStr()}.csv`);
+  toast('קובץ ה-CSV נשמר להורדות');
+}
+window.exportAllCSV = exportAllCSV;
+function importData(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      if(!data.expenses) throw new Error('bad format');
+      if(!confirm('הפעולה תחליף את כל הנתונים הקיימים באפליקציה בנתונים מהקובץ. להמשיך?')) return;
+      const fresh = freshDB();
+      DB = {
+        expenses: data.expenses || [],
+        investments: data.investments || [],
+        planned: data.planned || [],
+        customCategories: data.customCategories || [],
+        rates: data.rates || defaultRates(),
+        displayCurrency: data.displayCurrency || 'ILS',
+        baseCurrency: data.baseCurrency || 'ILS',
+        ratesUpdatedAt: data.ratesUpdatedAt || null,
+        ratesSource: data.ratesSource || 'default',
+        settings: data.settings || fresh.settings,
+        tombstones: data.tombstones || fresh.tombstones
+      };
+      saveDB();
+      toast('הנתונים יובאו בהצלחה');
+      navigate('home');
+    }catch(e){
+      alert('קובץ לא תקין. יש לייבא קובץ JSON שיוצא מהאפליקציה הזו.');
+    }
+  };
+  reader.readAsText(file);
+}
+function saveAiKey(){
+  const el = document.getElementById('aiKeyInput');
+  const val = (el && el.value || '').trim();
+  DB.settings.aiApiKey = val;
+  saveDB();
+  toast(val ? 'מפתח ה-AI נשמר' : 'מפתח ה-AI הוסר');
+}
+window.saveAiKey = saveAiKey;
+
+/* ============================================================================
+   קטגוריות מותאמות אישית (סעיף 9): נשמרות ב-DB.customCategories ומוצגות/נבחרות
+   בכל מקום באפליקציה יחד עם הקטגוריות המובנות דרך CATEGORIES()/INCOME_CATEGORIES()
+   שהוגדרו למעלה.
+   ========================================================================== */
+const CUSTOM_CAT_ICON_CHOICES = ['box','gift','wallet','car','cart','bag','bag2','ticket','coffee','drink','film','briefcase','percent','laundry','bottle','suitcase'];
+let modalCustomCatIcon = 'box';
+let modalCustomCatType = 'expense';
+
+function renderCustomCatIconChips(){
+  return CUSTOM_CAT_ICON_CHOICES.map(i => `
+    <button type="button" data-icon="${i}" onclick="selectCustomCatIcon('${i}')"
+      class="cc-icon-chip flex items-center justify-center w-10 h-10 rounded-xl border ${i===modalCustomCatIcon ? 'border-accent bg-accent/10 text-accent' : 'border-line bg-surface text-dim'}">
+      ${icon(i,'icon-md')}
+    </button>`).join('');
+}
+function selectCustomCatIcon(i){
+  modalCustomCatIcon = i;
+  const box = document.getElementById('ccIconChips');
+  if(box) box.innerHTML = renderCustomCatIconChips();
+}
+window.selectCustomCatIcon = selectCustomCatIcon;
+
+function selectCustomCatType(t){
+  modalCustomCatType = t;
+  const expBtn = document.getElementById('ccTypeExpBtn');
+  const incBtn = document.getElementById('ccTypeIncBtn');
+  if(expBtn) expBtn.className = "flex-1 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-1.5 " + (t==='expense' ? 'bg-hl/10 border-hl text-hl' : 'bg-surface border-line text-dim');
+  if(incBtn) incBtn.className = "flex-1 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-1.5 " + (t==='income' ? 'bg-leaf/10 border-leaf text-leaf' : 'bg-surface border-line text-dim');
+}
+window.selectCustomCatType = selectCustomCatType;
+
+function openCustomCategoryModal(){
+  modalCustomCatIcon = 'box';
+  modalCustomCatType = 'expense';
+  const html = modalShell(`
+    <form id="customCatForm" class="px-5 pt-4 pb-6 flex flex-col gap-4" onsubmit="return saveCustomCategory(event)">
+      <div class="flex items-center justify-between">
+        <h2 class="font-disp text-lg font-bold text-txt">קטגוריה מותאמת אישית חדשה</h2>
+        <button type="button" onclick="closeModal()" class="icon-btn w-8 h-8">${icon('close','icon-md')}</button>
+      </div>
+
+      <div class="field">
+        <label class="text-xs font-semibold text-dim">שם הקטגוריה</label>
+        <input required name="name" placeholder="למשל: חיות מחמד, תרומות" class="border border-line rounded-xl px-3 py-2.5 text-sm bg-surface">
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-dim mb-1.5 block">סוג</label>
+        <div class="flex gap-2">
+          <button type="button" id="ccTypeExpBtn" onclick="selectCustomCatType('expense')" class="flex-1 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-1.5 bg-hl/10 border-hl text-hl">הוצאה</button>
+          <button type="button" id="ccTypeIncBtn" onclick="selectCustomCatType('income')" class="flex-1 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-1.5 bg-surface border-line text-dim">הכנסה</button>
+        </div>
+      </div>
+
+      <div class="grid gap-2" style="grid-template-columns: 1fr 5rem;">
+        <div>
+          <label class="text-xs font-semibold text-dim mb-1.5 block">אייקון</label>
+          <div id="ccIconChips" class="grid grid-cols-6 gap-1.5">${renderCustomCatIconChips()}</div>
+        </div>
+        <div class="field">
+          <label class="text-xs font-semibold text-dim">צבע</label>
+          <input type="color" name="hex" value="#6366F1" class="border border-line rounded-xl h-10 w-full bg-surface p-1">
+        </div>
+      </div>
+
+      <button type="submit" class="w-full bg-gold text-white rounded-xl py-3 text-sm font-semibold">הוספת קטגוריה</button>
+    </form>
+  `);
+  document.getElementById('modalRoot').innerHTML = html;
+}
+window.openCustomCategoryModal = openCustomCategoryModal;
+
+function saveCustomCategory(evt){
+  evt.preventDefault();
+  const f = evt.target;
+  const name = f.name.value.trim();
+  const hex = f.hex.value || '#6366F1';
+  if(!name) return false;
+  const cat = { id: 'custom_' + uid(), name, icon: modalCustomCatIcon, hex, type: modalCustomCatType, custom: true };
+  DB.customCategories = DB.customCategories || [];
+  DB.customCategories.push(cat);
+  saveDB();
+  toast('הקטגוריה נוספה');
+  closeModal();
+  renderSettings();
+  return false;
+}
+window.saveCustomCategory = saveCustomCategory;
+
+function deleteCustomCategory(id){
+  if(!confirm('למחוק את הקטגוריה? הוצאות קיימות שכבר משויכות אליה יישארו, אך היא לא תופיע יותר כאפשרות חדשה.')) return;
+  DB.customCategories = (DB.customCategories||[]).filter(c => c.id !== id);
+  recordTombstone('customCategories', id);
+  saveDB();
+  toast('הקטגוריה נמחקה');
+  renderSettings();
+}
+window.deleteCustomCategory = deleteCustomCategory;
+
+/* ============================================================================
+   SUPABASE CLOUD SYNC (סעיף 9 + 10)
+   - Offline-first: localStorage הוא תמיד מקור האמת; הסנכרון הוא תוספת מעל זה,
+     לא תלות. אם אין חיבור/מפתח/רשת — האפליקציה ממשיכה לעבוד מקומית במלואה.
+   - קריאות אמיתיות (לא מדומות) ל-Supabase REST API (PostgREST) דרך fetch()
+     ישירות מהדפדפן, עם ה-anon key שהמשתמש מזין (ראו הערת אבטחה בכרטיס החיבור).
+   - כל טבלה מיוצגת ע"י שורה עם id (מזהה הרשומה המקומי), data (JSONB עם כל שדות
+     הרשומה כפי שהם ב-localStorage), updated_at, deleted_at (מחיקה רכה).
+   - אסטרטגיית מיזוג: Last-write-wins לפי updated_at בזמן pull מול הרשומה
+     המקומית. מחיקות מקומיות נשמרות ב-DB.tombstones עד שמצליחים לסמן אותן
+     כ-deleted_at מרוחק, ואז מוסרות מהרשימה.
+   - סכימת ה-SQL ליצירת הטבלאות ב-Supabase נמסרת בנפרד (supabase-schema.sql).
+   ========================================================================== */
+const SYNC_TABLES = [
+  { key:'expenses',         table:'expenses' },
+  { key:'investments',      table:'investments' },
+  { key:'planned',          table:'planned' },
+  { key:'customCategories', table:'custom_categories' },
+];
+
+function recordTombstone(key, id){
+  DB.tombstones = DB.tombstones || { expenses:[], investments:[], planned:[], customCategories:[] };
+  if(!DB.tombstones[key]) DB.tombstones[key] = [];
+  if(!DB.tombstones[key].includes(id)) DB.tombstones[key].push(id);
+}
+
+function supabaseConfigured(){
+  return !!(DB.settings.supabaseUrl && DB.settings.supabaseKey);
+}
+function supabaseHeaders(extra){
+  return Object.assign({
+    'apikey': DB.settings.supabaseKey,
+    'Authorization': `Bearer ${DB.settings.supabaseKey}`,
+    'Content-Type': 'application/json'
+  }, extra||{});
+}
+function supabaseRestUrl(table, query){
+  const base = String(DB.settings.supabaseUrl||'').replace(/\/+$/,'');
+  return `${base}/rest/v1/${table}${query ? '?' + query : ''}`;
+}
+
+/* דוחפים (push) רשומות חיות בעדכון-או-הוספה (upsert לפי id), ולאחר מכן מסמנים
+   כ-deleted_at כל רשומה שנמחקה מקומית (tombstone) — ורק בהצלחה מנקים אותה
+   מרשימת ה-tombstones המקומית. */
+async function pushTable(key, table){
+  const rows = (DB[key]||[]).map(item => ({
+    id: item.id,
+    data: item,
+    updated_at: new Date(item.updatedAt || item.createdAt || Date.now()).toISOString(),
+    deleted_at: null
+  }));
+  if(rows.length){
+    const res = await fetch(supabaseRestUrl(table, 'on_conflict=id'), {
+      method: 'POST',
+      headers: supabaseHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify(rows)
+    });
+    if(!res.ok) throw new Error(`שגיאה בשליחת ${table} ל-Supabase (${res.status})`);
+  }
+
+  const tombstones = (DB.tombstones && DB.tombstones[key]) || [];
+  const stillFailed = [];
+  for(const id of tombstones){
+    try{
+      const res = await fetch(supabaseRestUrl(table, `id=eq.${encodeURIComponent(id)}`), {
+        method: 'PATCH',
+        headers: supabaseHeaders({ 'Prefer': 'return=minimal' }),
+        body: JSON.stringify({ deleted_at: new Date().toISOString() })
+      });
+      if(!res.ok) stillFailed.push(id);
+    }catch(e){ stillFailed.push(id); }
+  }
+  if(DB.tombstones) DB.tombstones[key] = stillFailed;
+}
+
+/* מושכים (pull) את כל השורות החיות (לא נמחקו) מהטבלה המרוחקת, וממזגים כל
+   רשומה מול המקבילה המקומית לפי updated_at (Last-write-wins). רשומות מקומיות
+   שטרם נשלחו אף פעם (לא קיימות מרוחקות) נשמרות כמות שהן — ה-push הבא ישלח אותן. */
+async function pullTable(key, table){
+  const res = await fetch(supabaseRestUrl(table, 'select=*'), { headers: supabaseHeaders() });
+  if(!res.ok) throw new Error(`שגיאה במשיכת ${table} מ-Supabase (${res.status})`);
+  const remoteRows = await res.json();
+  const localById = {};
+  (DB[key]||[]).forEach(item => { localById[item.id] = item; });
+  const merged = [];
+  remoteRows.forEach(r => {
+    if(r.deleted_at) return;
+    const local = localById[r.id];
+    const remoteUpdated = new Date(r.updated_at).getTime() || 0;
+    const localUpdated = local ? (new Date(local.updatedAt || local.createdAt || 0).getTime() || 0) : -1;
+    merged.push(remoteUpdated >= localUpdated ? r.data : local);
+    delete localById[r.id];
+  });
+  Object.values(localById).forEach(item => merged.push(item));
+  DB[key] = merged;
+}
+
+let syncStatus = 'disconnected'; /* disconnected | connected | syncing | error */
+
+async function syncNow(silent){
+  if(!supabaseConfigured()){
+    if(!silent) toast('יש להזין URL ומפתח Supabase כדי לסנכרן');
+    return;
+  }
+  syncStatus = 'syncing';
+  if(UI.view==='settings') renderSettings();
+  try{
+    for(const t of SYNC_TABLES){ await pushTable(t.key, t.table); }
+    for(const t of SYNC_TABLES){ await pullTable(t.key, t.table); }
+    DB.settings.lastSyncAt = Date.now();
+    saveDB();
+    syncStatus = 'connected';
+    if(!silent) toast('הסנכרון עם Supabase הושלם בהצלחה');
+  }catch(err){
+    console.error('Supabase sync error', err);
+    syncStatus = 'error';
+    if(!silent) toast('הסנכרון נכשל (בדוק חיבור/מפתח/הרשאות) — הנתונים נשמרו מקומית כרגיל');
+  }
+  if(UI.view==='settings') renderSettings();
+  else render();
+}
+window.syncNow = syncNow;
+
+function saveSupabaseConfig(){
+  const urlEl = document.getElementById('supabaseUrlInput');
+  const keyEl = document.getElementById('supabaseKeyInput');
+  const url = (urlEl && urlEl.value || '').trim();
+  const key = (keyEl && keyEl.value || '').trim();
+  DB.settings.supabaseUrl = url;
+  DB.settings.supabaseKey = key;
+  saveDB();
+  syncStatus = (url && key) ? 'connected' : 'disconnected';
+  toast(url && key ? 'פרטי החיבור ל-Supabase נשמרו' : 'פרטי החיבור נמחקו');
+  renderSettings();
+  if(url && key) syncNow(true);
+}
+window.saveSupabaseConfig = saveSupabaseConfig;
+
+function disconnectSupabase(){
+  DB.settings.supabaseUrl = '';
+  DB.settings.supabaseKey = '';
+  DB.settings.lastSyncAt = null;
+  saveDB();
+  syncStatus = 'disconnected';
+  toast('הניתוק מ-Supabase בוצע — הנתונים ממשיכים להישמר מקומית במלואם');
+  renderSettings();
+}
+window.disconnectSupabase = disconnectSupabase;
+
+function syncStatusChipHTML(){
+  const map = {
+    disconnected: { label:'לא מחובר', cls:'bg-hair text-dim' },
+    connected:    { label:'מחובר', cls:'bg-leaf/10 text-leaf' },
+    syncing:      { label:'מסנכרן…', cls:'bg-gold/10 text-gold' },
+    error:        { label:'שגיאת סנכרון', cls:'bg-brick/10 text-brick' },
+  };
+  const s = map[syncStatus] || map.disconnected;
+  return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${s.cls}">${s.label}</span>`;
+}
+
+function resetData(){
+  if(!confirm('פעולה זו תמחק את כל ההוצאות, ההשקעות והתכנון לצמיתות. להמשיך?')) return;
+  if(!confirm('בטוח? אין דרך לשחזר את המידע לאחר האיפוס.')) return;
+  DB = freshDB();
+  saveDB();
+  toast('כל הנתונים אופסו');
+  navigate('home');
+}
+
+/* ============================= MODALS ============================= */
+function closeModal(){
+  document.getElementById('modalRoot').innerHTML = '';
+}
+window.closeModal = closeModal;
+
+function modalShell(innerHTML){
+  return `
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 fade-in" onclick="if(event.target===this) closeModal()">
+    <div class="modal-enter bg-surface w-full max-w-md rounded-t-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden pb-[env(safe-area-inset-bottom)] border-t border-line">
+      <div class="w-10 h-1.5 bg-black/12 rounded-full mx-auto mt-3"></div>
+      ${innerHTML}
+    </div>
+  </div>`;
+}
+
+/* ============================================================================
+   LOCATION FEATURE (ללא שינוי מהותי — כבר היה גנרי ברמת הוצאה, לא ברמת טיול)
+   ========================================================================== */
+let modalLocation = null;
+
+function hasCoords(e){
+  return !!(e && e.location &&
+    typeof e.location.lat === 'number' && isFinite(e.location.lat) &&
+    typeof e.location.lng === 'number' && isFinite(e.location.lng));
+}
+function locLabelOf(e){
+  if(!e || !e.location) return '';
+  if(e.location.label) return e.location.label;
+  if(hasCoords(e)) return e.location.lat.toFixed(3) + ', ' + e.location.lng.toFixed(3);
+  return '';
+}
+function setLocationLabel(v){
+  if(!modalLocation) modalLocation = { lat:null, lng:null, label:'' };
+  modalLocation.label = v;
+}
+function setLocationCoord(which, val){
+  if(!modalLocation) modalLocation = { lat:null, lng:null, label:'' };
+  const n = (val === '' || val === null) ? null : parseFloat(val);
+  modalLocation[which] = (n === null || isNaN(n)) ? null : n;
+  const hint = document.getElementById('locHint');
+  if(hint) hint.textContent = locationHintText();
+}
+function clearModalLocation(){
+  modalLocation = null;
+  refreshLocationEditor();
+}
+function refreshLocationEditor(){
+  const box = document.getElementById('locationEditor');
+  if(box) box.innerHTML = renderLocationEditor();
+}
+window.setLocationLabel = setLocationLabel;
+window.setLocationCoord = setLocationCoord;
+window.clearModalLocation = clearModalLocation;
+
+function normalizeModalLocation(){
+  if(!modalLocation) return null;
+  const lat = (typeof modalLocation.lat === 'number' && isFinite(modalLocation.lat)) ? modalLocation.lat : null;
+  const lng = (typeof modalLocation.lng === 'number' && isFinite(modalLocation.lng)) ? modalLocation.lng : null;
+  const label = (modalLocation.label || '').trim();
+  const pair = (lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180);
+  if(!pair && !label) return null;
+  return { lat: pair ? lat : null, lng: pair ? lng : null, label };
+}
+
+function locationHintText(){
+  const l = normalizeModalLocation();
+  if(l && l.lat !== null) return 'ההוצאה תופיע במפת העולם. אפשר לתקן את הקואורדינטות ידנית.';
+  if(l && l.label) return 'נשמר שם מקום בלבד — בלי קואורדינטות ההוצאה לא תוצג על המפה.';
+  return 'אפשר לשמור את ההוצאה גם בלי מיקום, ולהוסיף אותו מאוחר יותר.';
+}
+
+function renderLocationEditor(){
+  const loc = modalLocation || { lat:null, lng:null, label:'' };
+  const has = !!(loc.lat != null || loc.lng != null || (loc.label || '').trim());
+  const lat = loc.lat != null ? loc.lat : '';
+  const lng = loc.lng != null ? loc.lng : '';
+  return `
+  <div class="rounded-xl border p-3 flex flex-col gap-2.5" style="border-color:var(--color-border);background:var(--color-surface)">
+    <div class="flex gap-2">
+      <button type="button" id="geoBtn" onclick="detectCurrentLocation()"
+        class="btn-secondary flex-1 flex items-center justify-center gap-1.5 py-2.5 text-sm active:scale-[0.98] transition">
+        ${icon('crosshair','icon-sm')}<span id="geoBtnLabel">אתר מיקום נוכחי</span>
+      </button>
+      ${has ? `<button type="button" onclick="clearModalLocation()" class="btn-ghost shrink-0 px-3 py-2.5 text-xs">נקה</button>` : ''}
+    </div>
+
+    <div class="field">
+      <label class="text-[11px] font-semibold text-dim">שם המקום (עיר / עסק / אתר)</label>
+      <input id="locLabelInput" type="text" value="${esc(loc.label || '')}" placeholder="למשל: קניון עזריאלי"
+        oninput="setLocationLabel(this.value)"
+        class="border border-line rounded-xl px-3 py-2.5 text-sm bg-input">
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label class="text-[11px] font-semibold text-dim">קו רוחב (Lat)</label>
+        <input id="locLatInput" type="number" step="any" min="-90" max="90" value="${lat}" placeholder="—"
+          oninput="setLocationCoord('lat', this.value)"
+          class="border border-line rounded-xl px-3 py-2 text-sm bg-input" dir="ltr">
+      </div>
+      <div class="field">
+        <label class="text-[11px] font-semibold text-dim">קו אורך (Lng)</label>
+        <input id="locLngInput" type="number" step="any" min="-180" max="180" value="${lng}" placeholder="—"
+          oninput="setLocationCoord('lng', this.value)"
+          class="border border-line rounded-xl px-3 py-2 text-sm bg-input" dir="ltr">
+      </div>
+    </div>
+
+    <p id="locHint" class="text-[10px] text-dim">${locationHintText()}</p>
+  </div>`;
+}
+
+const GEO_FAIL_MSG = 'אין קליטה כעת, ניתן להוסיף מיקום מאוחר יותר';
+
+function setGeoBtnBusy(busy, text){
+  const btn = document.getElementById('geoBtn');
+  const lbl = document.getElementById('geoBtnLabel');
+  if(btn){ btn.disabled = !!busy; btn.style.opacity = busy ? '0.65' : ''; }
+  if(lbl) lbl.textContent = text || (busy ? 'מאתר מיקום…' : 'אתר מיקום נוכחי');
+}
+
+function detectCurrentLocation(){
+  if(!('geolocation' in navigator)){
+    toast(GEO_FAIL_MSG);
+    return;
+  }
+  setGeoBtnBusy(true);
+  let settled = false;
+  const fail = () => {
+    if(settled) return;
+    settled = true;
+    setGeoBtnBusy(false);
+    toast(GEO_FAIL_MSG);
+  };
+  const watchdog = setTimeout(fail, 15000);
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      if(settled) return;
+      settled = true;
+      clearTimeout(watchdog);
+      const lat = Math.round(pos.coords.latitude  * 1e6) / 1e6;
+      const lng = Math.round(pos.coords.longitude * 1e6) / 1e6;
+      const keepLabel = modalLocation ? (modalLocation.label || '') : '';
+      modalLocation = { lat, lng, label: keepLabel };
+      refreshLocationEditor();
+      toast('המיקום אותר בהצלחה');
+      reverseGeocode(lat, lng);
+    },
+    err => {
+      clearTimeout(watchdog);
+      console.warn('geolocation failed', err && err.message);
+      fail();
+    },
+    { enableHighAccuracy:true, timeout:12000, maximumAge:60000 }
+  );
+}
+window.detectCurrentLocation = detectCurrentLocation;
+
+async function reverseGeocode(lat, lng){
+  if(typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if(modalLocation && (modalLocation.label || '').trim()) return;
+  try{
+    const controller = new AbortController();
+    const timer = setTimeout(()=>controller.abort(), 7000);
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=he&lat=${lat}&lon=${lng}`,
+      { signal: controller.signal, headers: { 'Accept':'application/json' } });
+    clearTimeout(timer);
+    if(!res.ok) return;
+    const data = await res.json();
+    const a = data.address || {};
+    const place = a.city || a.town || a.village || a.suburb || a.county || a.state || '';
+    const name = [place, a.country].filter(Boolean).join(', ') || data.display_name || '';
+    if(!name) return;
+    if(!modalLocation || modalLocation.lat !== lat || modalLocation.lng !== lng) return;
+    if((modalLocation.label || '').trim()) return;
+    modalLocation.label = name;
+    refreshLocationEditor();
+  }catch(err){
+    console.warn('reverse geocoding unavailable, keeping coordinates only', err);
+  }
+}
+
+/* ---- Receipt photo attachment (per expense) ---- */
+let pendingReceiptImage = null;
+let modalReceiptImage = null;
+
+function renderReceiptEditor(){
+  if(modalReceiptImage){
+    return `
+    <label class="relative flex items-end w-full h-24 rounded-xl overflow-hidden border border-line bg-surface cursor-pointer"
+      style="background-image:url('${modalReceiptImage}');background-size:cover;background-position:center;">
+      <div class="absolute inset-0" style="background:linear-gradient(to top, rgba(10,14,20,0.66), rgba(10,14,20,0.04));"></div>
+      <button type="button" onclick="event.preventDefault(); removeReceiptImage();" class="absolute top-2 left-2 z-10 w-7 h-7 rounded-full bg-black/50 backdrop-blur flex items-center justify-center text-white" aria-label="הסרת קבלה">${icon('close','icon-sm')}</button>
+      <span class="relative z-10 w-full p-2.5 text-xs text-white/90 flex items-center gap-1.5">${icon('camera','icon-sm')} הקש להחלפת התמונה</span>
+      <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleReceiptUpload(event)">
+    </label>`;
+  }
+  return `
+  <div class="grid grid-cols-2 gap-2">
+    <label class="flex flex-col items-center justify-center gap-1.5 h-16 rounded-xl border border-dashed cursor-pointer" style="border-color:var(--color-border);background:var(--color-surface)">
+      <span style="color:var(--color-accent)">${icon('image','icon-md')}</span>
+      <span class="text-[11px] text-dim">מהגלריה</span>
+      <input type="file" accept="image/*" class="hidden" onchange="handleReceiptUpload(event)">
+    </label>
+    <label class="flex flex-col items-center justify-center gap-1.5 h-16 rounded-xl border border-dashed cursor-pointer" style="border-color:var(--color-border);background:var(--color-surface)">
+      <span style="color:var(--color-accent)">${icon('camera','icon-md')}</span>
+      <span class="text-[11px] text-dim">צילום עכשיו</span>
+      <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleReceiptUpload(event)">
+    </label>
+  </div>`;
+}
+function handleReceiptUpload(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 900;
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      modalReceiptImage = canvas.toDataURL('image/jpeg', 0.72);
+      const box = document.getElementById('receiptEditor');
+      if(box) box.innerHTML = renderReceiptEditor();
+      toast('הקבלה צורפה');
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+window.handleReceiptUpload = handleReceiptUpload;
+function removeReceiptImage(){
+  modalReceiptImage = null;
+  const box = document.getElementById('receiptEditor');
+  if(box) box.innerHTML = renderReceiptEditor();
+}
+window.removeReceiptImage = removeReceiptImage;
+
+/* ---- Expense modal (add/edit) — ללא שדות טיול (country/split/paidBy/participants/preTrip) ---- */
+let modalSelectedCategory = 'general';
+let modalSelectedSource = 'cash';
+let modalType = 'expense';
+
+function openExpenseModal(expenseId){
+  UI.editExpenseId = expenseId || null;
+  const e = expenseId ? DB.expenses.find(x=>x.id===expenseId) : null;
+  modalSelectedCategory = e ? e.category : 'general';
+  modalSelectedSource = e ? e.source : 'cash';
+  modalType = e ? (e.type||'expense') : 'expense';
+  modalReceiptImage = e && e.image ? e.image : (pendingReceiptImage || null);
+  modalLocation = (e && e.location) ? { lat: e.location.lat ?? null, lng: e.location.lng ?? null, label: e.location.label || '' } : null;
+  pendingReceiptImage = null;
+
+  const currencyOptions = CURRENCIES.map(c => `<option value="${c.code}" ${(e ? e.currency : DB.baseCurrency)===c.code ? 'selected':''}>${c.code} — ${c.symbol}</option>`).join('');
+  const catChips = renderCatChips();
+  const srcChips = renderSrcChips();
+
+  const html = modalShell(`
+    <form id="expenseForm" class="px-5 pt-4 pb-6 flex flex-col gap-4" onsubmit="return saveExpense(event)">
+      <div class="flex items-center justify-between">
+        <h2 class="font-disp text-lg font-bold text-txt">${e ? 'עריכת הוצאה' : 'הוצאה חדשה'}</h2>
+        <button type="button" onclick="closeModal()" class="icon-btn w-8 h-8">${icon('close','icon-md')}</button>
+      </div>
+
+      <button type="submit" class="sticky top-0 z-10 w-full bg-gold text-white rounded-xl py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5 shadow-stamp">
+        ${icon('download','icon-sm')} ${e ? 'שמירת שינויים' : 'שמירת הוצאה'}
+      </button>
+
+      <div class="card p-3 flex flex-col gap-2" style="border-color:var(--color-accent);background:var(--color-accent-soft)">
+        <label class="text-xs font-semibold text-txt flex items-center gap-1.5">${icon('ai','icon-sm')} הוספה מהירה עם AI</label>
+        <div class="flex gap-2">
+          <input id="aiQuickText" type="text" placeholder="לדוגמה: 45 שקל קפה בארומה" class="flex-1 border border-line rounded-xl px-3 py-2 text-sm bg-surface">
+          <button type="button" id="aiAnalyzeBtn" onclick="analyzeQuickAddText()" class="btn-secondary px-3 py-2 text-xs shrink-0 flex items-center gap-1">${icon('ai','icon-sm')}<span id="aiAnalyzeBtnLabel">נתח</span></button>
+        </div>
+        <p class="text-[10px] text-dim">ממלא אוטומטית סכום, קטגוריה, אמצעי תשלום ותיאור. אפשר לערוך ידנית לפני שמירה. ללא מפתח AI או ללא רשת, יתבצע זיהוי מקומי לפי מילות מפתח.</p>
+      </div>
+
+      <div class="flex gap-2">
+        <button type="button" onclick="setModalType('expense')"
+          id="typeExpBtn" class="flex-1 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-1.5 ${modalType==='expense' ? 'bg-hl/10 border-hl text-hl' : 'bg-surface border-line text-dim'}">${icon('box','icon-sm')} הוצאה</button>
+        <button type="button" onclick="setModalType('income')"
+          id="typeIncBtn" class="flex-1 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-1.5 ${modalType==='income' ? 'bg-leaf/10 border-leaf text-leaf' : 'bg-surface border-line text-dim'}">${icon('wallet','icon-sm')} הכנסה</button>
+      </div>
+
+      <div class="grid gap-2" style="grid-template-columns: 1fr 8.5rem;">
+        <div class="field">
+          <label class="text-xs font-semibold text-dim">סכום</label>
+          <input required type="number" step="0.01" min="0" name="amount" value="${e ? e.amount : ''}" placeholder="0.00"
+            class="border border-line rounded-xl px-3 py-2.5 text-sm bg-surface font-bold">
+        </div>
+        <div class="field">
+          <label class="text-xs font-semibold text-dim">מטבע</label>
+          <select name="currency" class="border border-line rounded-xl px-2 py-2.5 text-sm bg-surface">
+            ${currencyOptions}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-dim mb-1.5 block">קטגוריה</label>
+        <div id="catChipsGrid" class="grid grid-cols-4 gap-2">${catChips}</div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-dim mb-1.5 block">אמצעי תשלום</label>
+        <div id="srcChipsRow" class="flex flex-wrap gap-2">${srcChips}</div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label class="text-xs font-semibold text-dim">תאריך</label>
+          <input required type="date" name="date" value="${e ? e.date : todayStr()}"
+            class="border border-line rounded-xl px-3 py-2.5 text-sm bg-surface">
+        </div>
+        <div class="field">
+          <label class="text-xs font-semibold text-dim">תיאור (אופציונלי)</label>
+          <input name="title" value="${e ? esc(e.title||'') : ''}" placeholder="למשל: ארוחת ערב"
+            class="border border-line rounded-xl px-3 py-2.5 text-sm bg-surface">
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-dim mb-1.5 flex items-center gap-1.5">${icon('camera','icon-sm')} צילום קבלה (אופציונלי)</label>
+        <div id="receiptEditor">${renderReceiptEditor()}</div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-dim mb-1.5 flex items-center gap-1.5">${icon('pin','icon-sm')} מיקום ההוצאה (אופציונלי)</label>
+        <div id="locationEditor">${renderLocationEditor()}</div>
+      </div>
+
+      <div class="flex gap-2 mt-2">
+        ${e ? `<button type="button" onclick="deleteExpense('${e.id}')" class="flex-1 border border-brick/30 text-brick rounded-xl py-3 text-sm font-semibold">מחיקה</button>` : ''}
+        <button type="submit" class="flex-1 bg-gold text-white rounded-xl py-3 text-sm font-semibold">${e ? 'שמירת שינויים' : 'הוספת הוצאה'}</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('modalRoot').innerHTML = html;
+}
+window.openExpenseModal = openExpenseModal;
+
+function setModalType(type){
+  modalType = type;
+  const expBtn = document.getElementById('typeExpBtn');
+  const incBtn = document.getElementById('typeIncBtn');
+  if(type==='expense'){
+    expBtn.className = "flex-1 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-1.5 bg-hl/10 border-hl text-hl";
+    incBtn.className = "flex-1 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-1.5 bg-surface border-line text-dim";
+    if(!CATEGORIES().find(c=>c.id===modalSelectedCategory)) modalSelectedCategory = 'general';
+  }else{
+    incBtn.className = "flex-1 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-1.5 bg-leaf/10 border-leaf text-leaf";
+    expBtn.className = "flex-1 py-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-1.5 bg-surface border-line text-dim";
+    if(!INCOME_CATEGORIES().find(c=>c.id===modalSelectedCategory)) modalSelectedCategory = 'other_income';
+  }
+  const box = document.getElementById('catChipsGrid');
+  if(box) box.innerHTML = renderCatChips();
+}
+window.setModalType = setModalType;
+
+function renderCatChips(){
+  const list = modalType === 'income' ? INCOME_CATEGORIES() : CATEGORIES();
+  return list.map(c => `
+    <button type="button" data-cat="${c.id}" onclick="selectChip('cat','${c.id}')"
+      class="chip cat-chip flex flex-col items-center gap-1 px-2 py-2 rounded-xl border ${c.id===modalSelectedCategory ? 'border-accent bg-accent/10' : 'border-line bg-surface'}">
+      <span class="${c.id===modalSelectedCategory ? 'text-accent' : 'text-dim'}">${icon(c.icon,'icon-md')}</span>
+      <span class="text-[10px] ${c.id===modalSelectedCategory ? 'text-txt font-semibold' : 'text-dim'}">${c.name}</span>
+    </button>`).join('');
+}
+function renderSrcChips(){
+  return SOURCES.map(s => `
+    <button type="button" data-src="${s.id}" onclick="selectChip('src','${s.id}')"
+      class="chip src-chip flex items-center gap-1.5 px-3 py-2 rounded-xl border ${s.id===modalSelectedSource ? 'border-teal bg-teal/10 text-teal' : 'border-line bg-surface text-dim'}">
+      ${icon(s.icon,'icon-sm')}<span class="text-xs">${s.name}</span>
+    </button>`).join('');
+}
+function selectChip(kind, id){
+  if(kind === 'cat'){
+    modalSelectedCategory = id;
+    const box = document.getElementById('catChipsGrid');
+    if(box) box.innerHTML = renderCatChips();
+  }else{
+    modalSelectedSource = id;
+    const box = document.getElementById('srcChipsRow');
+    if(box) box.innerHTML = renderSrcChips();
+  }
+}
+window.selectChip = selectChip;
+
+/* ============================================================================
+   AI QUICK-ADD (סעיף 5 + 10): ניתוח טקסט חופשי לזיהוי סכום/מטבע/קטגוריה/אמצעי תשלום/תיאור.
+   מנסה קודם קריאה אמיתית ל-Gemini API (אם הוגדר מפתח ויש רשת), ונופל בחזרה בצורה
+   חכמה (graceful) לזיהוי מקומי מבוסס CATEGORY_KEYWORDS כשאין מפתח/רשת/התשובה נכשלה.
+   ========================================================================== */
+const GEMINI_MODEL = 'gemini-2.0-flash';
+function geminiEndpoint(){
+  return `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(DB.settings.aiApiKey)}`;
+}
+function buildCategoryPromptContext(){
+  const catList = CATEGORIES().map(c=>c.id).join(', ');
+  const incList = INCOME_CATEGORIES().map(c=>c.id).join(', ');
+  const srcList = SOURCES.map(s=>s.id).join(', ');
+  const kw = Object.entries(CATEGORY_KEYWORDS).map(([cat,words])=>`${cat}: ${words.slice(0,15).join(', ')}`).join('\n');
+  return `אתה עוזר לסיווג הוצאות/הכנסות אישיות בעברית עבור אפליקציית ניהול תקציב.
+קטגוריות הוצאה אפשריות (category כשה-type הוא expense): ${catList}.
+קטגוריות הכנסה אפשריות (category כשה-type הוא income): ${incList}.
+אמצעי תשלום אפשריים: ${srcList}.
+דוגמאות מילות מפתח לזיהוי קטגוריה לפי סוג מוצר/שירות:
+${kw}
+נתח את הטקסט הבא והחזר אך ורק אובייקט JSON תקני, ללא הסברים וללא markdown, בפורמט המדויק הזה:
+{"amount": מספר, "currency": "קוד מטבע בן 3 אותיות (ILS אם לא צויין אחרת)", "category": "אחד המזהים המדויקים מהרשימה המתאימה", "source": "אחד מ- cash / credit / debit, או null אם לא ניתן לזהות", "title": "תיאור קצר וברור של ההוצאה/הכנסה", "type": "expense או income"}`;
+}
+async function callGeminiForExpense(text){
+  const prompt = buildCategoryPromptContext() + `\n\nהטקסט לניתוח: "${text}"`;
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(), 15000);
+  let res;
+  try{
+    res = await fetch(geminiEndpoint(), {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+      })
+    });
+  }finally{
+    clearTimeout(timer);
+  }
+  if(!res.ok) throw new Error('Gemini API error: ' + res.status);
+  const data = await res.json();
+  const raw = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
+              data.candidates[0].content.parts && data.candidates[0].content.parts[0] &&
+              data.candidates[0].content.parts[0].text;
+  if(!raw) throw new Error('Gemini returned no content');
+  const parsed = JSON.parse(raw);
+  return normalizeQuickAddResult(parsed, text);
+}
+
+/* fallback מקומי — פועל תמיד, גם ללא AI/רשת */
+function guessCategoryFromKeywords(lowerText, type){
+  if(type === 'income') return 'other_income';
+  for(const [catId, words] of Object.entries(CATEGORY_KEYWORDS)){
+    for(const w of words){
+      if(lowerText.includes(w.toLowerCase())) return catId;
+    }
+  }
+  return 'general';
+}
+function localGuessExpense(text){
+  const amountMatch = text.match(/(\d+(?:[.,]\d+)?)/);
+  const amount = amountMatch ? parseFloat(amountMatch[1].replace(',', '.')) : null;
+  let currency = 'ILS';
+  if(/\$|דולר/.test(text)) currency = 'USD';
+  else if(/€|יורו/.test(text)) currency = 'EUR';
+  else if(/£|ליש"?ט/.test(text)) currency = 'GBP';
+  const incomeHints = /קיבלתי|הכנסה|משכורת|החזר|זיכוי|מענק|בונוס/;
+  const type = incomeHints.test(text) ? 'income' : 'expense';
+  let source = null;
+  if(/אשראי|ויזה|מאסטרקארד/.test(text)) source = 'credit';
+  else if(/דביט/.test(text)) source = 'debit';
+  else if(/מזומן/.test(text)) source = 'cash';
+  const category = guessCategoryFromKeywords(text.toLowerCase(), type);
+  let title = text
+    .replace(/(\d+(?:[.,]\d+)?)/, '')
+    .replace(/₪|שקל(ים)?|ש"ח|שח|\$|דולר|€|יורו|£|ליש"?ט/g, '')
+    .replace(/אשראי|דביט|מזומן/g, '')
+    .trim()
+    .replace(/\s{2,}/g, ' ');
+  if(!title) title = text.trim();
+  return { amount, currency, type, category, source, title };
+}
+function normalizeQuickAddResult(parsed, originalText){
+  const local = localGuessExpense(originalText);
+  const amount = (typeof parsed.amount === 'number' && parsed.amount > 0) ? parsed.amount : local.amount;
+  const currency = (parsed.currency && CURRENCIES.find(c=>c.code===String(parsed.currency).toUpperCase())) ? String(parsed.currency).toUpperCase() : local.currency;
+  const type = (parsed.type === 'income') ? 'income' : 'expense';
+  const validCats = type === 'income' ? INCOME_CATEGORIES() : CATEGORIES();
+  const category = (parsed.category && validCats.find(c=>c.id===parsed.category)) ? parsed.category : local.category;
+  const source = (parsed.source && SOURCES.find(s=>s.id===parsed.source)) ? parsed.source : local.source;
+  const title = (parsed.title && String(parsed.title).trim()) ? String(parsed.title).trim() : local.title;
+  return { amount, currency, type, category, source, title };
+}
+
+function applyQuickAddResult(result){
+  const form = document.getElementById('expenseForm');
+  if(!form) return;
+  if(result.type === 'income' || result.type === 'expense'){
+    if(result.type !== modalType) setModalType(result.type);
+  }
+  if(result.amount != null && !isNaN(result.amount)) form.amount.value = result.amount;
+  if(result.currency && CURRENCIES.find(c=>c.code===result.currency)) form.currency.value = result.currency;
+  if(result.title) form.title.value = result.title;
+  if(result.category){
+    const validList = modalType === 'income' ? INCOME_CATEGORIES() : CATEGORIES();
+    if(validList.find(c=>c.id===result.category)){
+      modalSelectedCategory = result.category;
+      const box = document.getElementById('catChipsGrid');
+      if(box) box.innerHTML = renderCatChips();
+    }
+  }
+  if(result.source && SOURCES.find(s=>s.id===result.source)){
+    modalSelectedSource = result.source;
+    const box = document.getElementById('srcChipsRow');
+    if(box) box.innerHTML = renderSrcChips();
+  }
+}
+
+async function analyzeQuickAddText(){
+  const input = document.getElementById('aiQuickText');
+  const btn = document.getElementById('aiAnalyzeBtn');
+  const lbl = document.getElementById('aiAnalyzeBtnLabel');
+  const text = (input && input.value || '').trim();
+  if(!text){ toast('נא להקליד תיאור להוצאה'); return; }
+  if(btn) btn.disabled = true;
+  if(lbl) lbl.textContent = 'מנתח...';
+  try{
+    let result = null;
+    let usedAI = false;
+    const hasKey = !!(DB.settings.aiApiKey && DB.settings.aiApiKey.trim());
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+    if(hasKey && isOnline){
+      try{
+        result = await callGeminiForExpense(text);
+        usedAI = true;
+      }catch(err){
+        console.warn('AI analyze failed, falling back to local keyword matching', err);
+      }
+    }
+    if(!result) result = localGuessExpense(text);
+    applyQuickAddResult(result);
+    toast(usedAI ? 'זוהה אוטומטית באמצעות AI' : 'זוהה באופן מקומי (ללא AI) — אפשר לתקן ידנית');
+  }finally{
+    if(btn) btn.disabled = false;
+    if(lbl) lbl.textContent = 'נתח';
+  }
+}
+window.analyzeQuickAddText = analyzeQuickAddText;
+
+function saveExpense(evt){
+  evt.preventDefault();
+  const f = evt.target;
+  const amount = parseFloat(f.amount.value);
+  const currency = f.currency.value;
+  const date = f.date.value;
+  const title = f.title.value.trim();
+  if(!amount || amount <= 0) return false;
+
+  const payload = {
+    amount, currency, date, title, category: modalSelectedCategory, source: modalSelectedSource,
+    type: modalType, image: modalReceiptImage, location: normalizeModalLocation(),
+    updatedAt: Date.now()
+  };
+
+  if(UI.editExpenseId){
+    const e = DB.expenses.find(x => x.id === UI.editExpenseId);
+    Object.assign(e, payload);
+    toast('ההוצאה עודכנה');
+  }else{
+    const e = { id: uid(), createdAt: Date.now(), ...payload };
+    DB.expenses.push(e);
+    toast('ההוצאה נוספה');
+  }
+  saveDB();
+  closeModal();
+  render();
+  return false;
+}
+window.saveExpense = saveExpense;
+
+function deleteExpense(expenseId){
+  if(!confirm('למחוק את ההוצאה?')) return;
+  DB.expenses = DB.expenses.filter(e => e.id !== expenseId);
+  recordTombstone('expenses', expenseId);
+  saveDB();
+  closeModal();
+  toast('ההוצאה נמחקה');
+  render();
+}
+window.deleteExpense = deleteExpense;
+
+/* ============================================================================
+   WORLD MAP VIEW (Leaflet via CDN)
+   סעיף 6: הוסר סינון "לפי טיול" והוחלף בסינון שנה/חודש לפי תאריך ההוצאה.
+   ========================================================================== */
+let mapInstance = null;
+let mapMarkerLayer = null;
+let mapMarkerIndex = {};
+let mapYearFilter = 'all';
+let mapMonthFilter = 'all';
+
+function leafletReady(){ return typeof L !== 'undefined' && typeof L.map === 'function'; }
+
+function locatedExpenses(){
+  return DB.expenses.filter(hasCoords).sort((a,b) => b.date.localeCompare(a.date));
+}
+
+function destroyMap(){
+  try{
+    if(mapInstance){ mapInstance.off(); mapInstance.remove(); }
+  }catch(err){ console.warn('map teardown', err); }
+  mapInstance = null;
+  mapMarkerLayer = null;
+  mapMarkerIndex = {};
+}
+window.destroyMap = destroyMap;
+
+function setMapYearFilter(v){ mapYearFilter = v; renderMap(); }
+function setMapMonthFilter(v){ mapMonthFilter = v; renderMap(); }
+window.setMapYearFilter = setMapYearFilter;
+window.setMapMonthFilter = setMapMonthFilter;
+
+function expenseMarkerIcon(hex, iconName){
+  const html = `<span class="exp-pin">
+    <svg viewBox="0 0 24 30" width="28" height="35" aria-hidden="true">
+      <path d="M12 29.2C12 29.2 22.5 18.6 22.5 11.4A10.5 10.5 0 0 0 1.5 11.4C1.5 18.6 12 29.2 12 29.2Z"
+            fill="${hex}" stroke="#FFFFFF" stroke-width="1.6"/>
+      <circle cx="12" cy="11.4" r="6.2" fill="#FFFFFF"/>
+    </svg>
+    <svg viewBox="0 0 24 24" class="exp-pin-ico" fill="none" stroke="${hex}" stroke-width="2.4"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[iconName] || ''}</svg>
+  </span>`;
+  return L.divIcon({
+    className: 'exp-pin-wrap',
+    html,
+    iconSize: [28, 35],
+    iconAnchor: [14, 34],
+    popupAnchor: [0, -31]
+  });
+}
+
+function mapPopupHTML(e){
+  const c = catOf(e.category);
+  const isIncome = (e.type || 'expense') === 'income';
+  const conv = e.currency !== DB.baseCurrency ? convert(e.amount, e.currency, DB.baseCurrency) : null;
+  const line = (k, v) => `<div style="display:flex;gap:6px"><span style="color:#5A6672;min-width:52px">${k}</span><span style="color:#000;font-weight:600">${v}</span></div>`;
+  return `<div dir="rtl" style="font-family:var(--font-app);min-width:180px">
+    <div style="display:flex;align-items:center;gap:7px;margin-bottom:6px">
+      <span style="width:10px;height:10px;border-radius:50%;background:${c.hex};display:inline-block;flex:none"></span>
+      <strong style="font-size:13px;color:#000">${esc(e.title) || esc(c.name)}</strong>
+    </div>
+    <div style="font-size:19px;font-weight:800;color:${isIncome ? '#0E9F6E' : '#000000'};line-height:1.2">
+      ${isIncome ? '+' : ''}${esc(fmtMoney(e.amount, e.currency))}
+      <span style="font-size:11px;font-weight:700;color:#5A6672">${esc(e.currency)}</span>
+    </div>
+    ${conv !== null ? `<div style="font-size:11px;color:#5A6672;margin-top:1px">≈ ${esc(fmtMoney(conv, DB.baseCurrency))} ${esc(DB.baseCurrency)}</div>` : ''}
+    <div style="font-size:11.5px;margin-top:8px;display:flex;flex-direction:column;gap:2px">
+      ${line('קטגוריה', esc(c.name))}
+      ${line('תאריך', esc(fmtDate(e.date)))}
+      ${e.title ? line('תיאור', esc(e.title)) : ''}
+      ${locLabelOf(e) ? line('מיקום', esc(locLabelOf(e))) : ''}
+    </div>
+    <button type="button" onclick="openExpenseModal('${e.id}')"
+      style="margin-top:9px;width:100%;border:0;border-radius:10px;padding:8px;background:#EE4266;color:#fff;font-weight:700;font-size:12px;font-family:inherit;cursor:pointer">
+      עריכת ההוצאה
+    </button>
+  </div>`;
+}
+
+function initMap(items){
+  const el = document.getElementById('mapCanvas');
+  if(!el || !leafletReady()) return;
+  destroyMap();
+
+  mapInstance = L.map(el, {
+    zoomControl: true,
+    worldCopyJump: true,
+    scrollWheelZoom: true,
+    tap: true
+  }).setView([20, 0], 2);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    minZoom: 2,
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(mapInstance);
+
+  mapMarkerLayer = L.layerGroup().addTo(mapInstance);
+  mapMarkerIndex = {};
+  const points = [];
+
+  items.forEach(e => {
+    const c = catOf(e.category);
+    const latlng = [e.location.lat, e.location.lng];
+    const marker = L.marker(latlng, {
+      icon: expenseMarkerIcon(c.hex, c.icon),
+      title: e.title || c.name,
+      riseOnHover: true
+    });
+    marker.bindPopup(mapPopupHTML(e), { maxWidth: 280, autoPanPadding: [18, 18] });
+    marker.addTo(mapMarkerLayer);
+    mapMarkerIndex[e.id] = marker;
+    points.push(latlng);
+  });
+
+  requestAnimationFrame(() => {
+    if(!mapInstance) return;
+    mapInstance.invalidateSize();
+    if(points.length === 1) mapInstance.setView(points[0], 11);
+    else if(points.length > 1) mapInstance.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 12 });
+  });
+  setTimeout(() => { if(mapInstance) mapInstance.invalidateSize(); }, 250);
+}
+
+function focusExpenseOnMap(expenseId){
+  const marker = mapMarkerIndex[expenseId];
+  if(!marker || !mapInstance){ return; }
+  const canvas = document.getElementById('mapCanvas');
+  if(canvas) canvas.scrollIntoView({ behavior:'smooth', block:'center' });
+  mapInstance.setView(marker.getLatLng(), Math.max(mapInstance.getZoom(), 11), { animate:true });
+  marker.openPopup();
+}
+window.focusExpenseOnMap = focusExpenseOnMap;
+
+function renderMap(){
+  const all = locatedExpenses();
+  const years = [...new Set(all.map(e => e.date.slice(0,4)))].sort((a,b)=>b.localeCompare(a));
+  if(mapYearFilter !== 'all' && !years.includes(mapYearFilter)) mapYearFilter = 'all';
+  const shown = all.filter(e => {
+    if(mapYearFilter !== 'all' && e.date.slice(0,4) !== mapYearFilter) return false;
+    if(mapMonthFilter !== 'all' && e.date.slice(5,7) !== mapMonthFilter) return false;
+    return true;
+  });
+  const missing = DB.expenses.filter(e => !hasCoords(e)).length;
+
+  const yearOptions = years.map(y => `<option value="${y}" ${mapYearFilter===y?'selected':''}>${y}</option>`).join('');
+  const monthOptions = MONTHS_HE_FULL.map((name,i) => {
+    const mm = String(i+1).padStart(2,'0');
+    return `<option value="${mm}" ${mapMonthFilter===mm?'selected':''}>${name}</option>`;
+  }).join('');
+
+  const header = `
+    <div class="sticky top-0 z-20 bg-bg/90 backdrop-blur px-4 pt-6 pb-3 border-b border-line flex items-center gap-2">
+      <button onclick="navigate('home')" class="icon-btn w-9 h-9 shrink-0" aria-label="חזרה">${icon('back','icon-sm')}</button>
+      <div class="flex-1 min-w-0">
+        <h1 class="font-disp text-lg font-bold text-txt leading-tight">מפת עולם</h1>
+        <p class="text-[11px] text-dim">${shown.length} הוצאות עם מיקום שמור</p>
+      </div>
+      <span class="icon-btn w-9 h-9 shrink-0">${icon('globe','icon-md')}</span>
+    </div>`;
+
+  if(!leafletReady()){
+    const fallbackRows = shown.length ? shown.map(e => `
+      <div class="flex items-center gap-3 p-3" onclick="openExpenseModal('${e.id}')">
+        <span class="w-9 h-9 flex items-center justify-center shrink-0" style="color:${catOf(e.category).hex}">${icon(catOf(e.category).icon,'icon-md')}</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold text-txt truncate">${esc(e.title) || esc(catOf(e.category).name)}</p>
+          <p class="text-[11px] text-dim truncate">${esc(locLabelOf(e))} · ${fmtDate(e.date)}</p>
+        </div>
+        <p class="text-sm font-bold text-txt shrink-0">${fmtMoney(e.amount, e.currency)}</p>
+      </div>`).join('') : `<p class="text-sm text-dim p-4 text-center">אין עדיין הוצאות עם מיקום שמור.</p>`;
+
+    document.getElementById('app').innerHTML = header + `
+      <div class="px-4 pt-4">
+        <div class="card p-4 flex flex-col items-center text-center gap-2">
+          <span style="color:var(--color-highlight)">${icon('wifi','icon-lg')}</span>
+          <p class="text-sm font-bold text-txt">המפה אינה זמינה במצב לא־מקוון</p>
+          <p class="text-xs text-dim">רכיב המפה נטען מהאינטרנט בפעם הראשונה. בינתיים מוצגת רשימת המיקומים השמורים — היא זמינה גם ללא חיבור.</p>
+          <button onclick="renderMap()" class="btn-secondary mt-1 px-4 py-2 text-xs flex items-center gap-1.5">${icon('refresh','icon-sm')} נסה שוב</button>
+        </div>
+        <div class="card shadow-stamp mt-3 divide-line overflow-hidden">${fallbackRows}</div>
+      </div>` + bottomNavHTML('map');
+    return;
+  }
+
+  const filterBar = `
+    <div class="px-4 pt-3 grid grid-cols-2 gap-2">
+      <select class="mini text-xs border border-line rounded-xl px-3 py-2.5 bg-surface" onchange="setMapYearFilter(this.value)">
+        <option value="all" ${mapYearFilter === 'all' ? 'selected' : ''}>כל השנים</option>
+        ${yearOptions}
+      </select>
+      <select class="mini text-xs border border-line rounded-xl px-3 py-2.5 bg-surface" onchange="setMapMonthFilter(this.value)">
+        <option value="all" ${mapMonthFilter === 'all' ? 'selected' : ''}>כל החודשים</option>
+        ${monthOptions}
+      </select>
+    </div>`;
+
+  const emptyBanner = shown.length ? '' : `
+    <div class="px-4 pt-3">
+      <div class="card p-4 flex flex-col items-center text-center gap-1.5">
+        <span style="color:var(--color-accent)">${icon('pin','icon-lg')}</span>
+        <p class="text-sm font-bold text-txt">אין עדיין סמנים על המפה</p>
+        <p class="text-xs text-dim">בהוספה או בעריכה של הוצאה, הקש על "אתר מיקום נוכחי" או הקלד שם מקום וקואורדינטות — וההוצאה תופיע כאן.</p>
+      </div>
+    </div>`;
+
+  const listRows = shown.map(e => {
+    const c = catOf(e.category);
+    return `
+    <div class="flex items-center gap-3 p-3 active:bg-hair cursor-pointer" onclick="focusExpenseOnMap('${e.id}')">
+      <span class="w-9 h-9 flex items-center justify-center shrink-0" style="color:${c.hex}">${icon(c.icon,'icon-md')}</span>
+      <div class="flex-1 min-w-0">
+        <p class="text-sm font-semibold text-txt truncate">${esc(e.title) || esc(c.name)}</p>
+        <p class="text-[11px] text-dim truncate">${esc(locLabelOf(e))} · ${fmtDate(e.date)}</p>
+      </div>
+      <p class="text-sm font-bold text-txt shrink-0">${fmtMoney(e.amount, e.currency)}</p>
+    </div>`;
+  }).join('');
+
+  const listCard = shown.length ? `
+    <div class="px-4 pt-3">
+      <p class="text-xs font-bold text-dim mb-1.5 px-1">מיקומים שמורים</p>
+      <div class="card shadow-stamp divide-line overflow-hidden">${listRows}</div>
+      ${missing ? `<p class="text-[11px] text-dim mt-2 px-1">${missing} הוצאות נוספות נשמרו ללא מיקום ולכן אינן מוצגות על המפה.</p>` : ''}
+    </div>` : '';
+
+  const body = `
+    ${filterBar}
+    <div class="px-4 pt-3">
+      <div id="mapCanvas" dir="ltr" style="height:58vh;min-height:320px"></div>
+    </div>
+    ${emptyBanner}
+    ${listCard}`;
+
+  document.getElementById('app').innerHTML = header + body + bottomNavHTML('map');
+  initMap(shown);
+}
+window.renderMap = renderMap;
+
+/* ============================================================================
+   RENDER: INVESTMENTS (עמוד "השקעות ותיק", סעיף 7)
+   ========================================================================== */
+function renderInvestments(){
+  const accounts = DB.investments || [];
+  const dc = DB.baseCurrency;
+  const withValue = accounts.map((a,i) => ({ a, i, value: convert(a.balance||0, a.currency||'ILS', dc) }));
+  const netWorth = withValue.reduce((s,x)=>s+x.value,0);
+  const totalContrib = accounts.reduce((s,a)=> s + (a.contributions ? convert(a.contributions, a.currency||'ILS', dc) : 0), 0);
+  const hasContribData = accounts.some(a=>a.contributions>0);
+  const netProfit = hasContribData ? (netWorth - totalContrib) : null;
+  const totalReturnPct = (hasContribData && totalContrib>0) ? (netProfit/totalContrib*100) : null;
+
+  const doughnut = withValue.length ? doughnutSVG(withValue.map(x=>({value:x.value, color:investmentColor(x.i)})), 176, 'שווי תיק', fmtMoney(netWorth, dc)) : '';
+  const legendRows = withValue.slice().sort((a,b)=>b.value-a.value).map(x => {
+    const t = ACCOUNT_TYPES.find(tt=>tt.id===x.a.type) || ACCOUNT_TYPES[ACCOUNT_TYPES.length-1];
+    const p = netWorth>0 ? Math.round((x.value/netWorth)*100) : 0;
+    return `
+    <div class="flex items-center gap-2 py-1.5 cursor-pointer" onclick="openInvestmentModal('${x.a.id}')">
+      <span class="w-7 h-7 flex items-center justify-center shrink-0" style="color:${investmentColor(x.i)}">${icon(t.icon,'icon-sm')}</span>
+      <div class="flex-1">
+        <div class="flex justify-between text-xs mb-1"><span class="text-dim">${esc(x.a.name)||t.name}</span><span class="text-dim">${fmtMoney(x.value, dc)} · ${p}%</span></div>
+        <div class="h-1.5 rounded-full bg-hair overflow-hidden"><div class="h-full rounded-full bar-fill" style="width:${p}%;background:${investmentColor(x.i)}"></div></div>
+      </div>
+    </div>`;
+  }).join('') || `<p class="text-xs text-dim py-2">עדיין לא נוספו חשבונות השקעה.</p>`;
+
+  const header = `
+    <div class="sticky top-0 z-20 bg-bg/90 backdrop-blur px-4 pt-6 pb-3 border-b border-line flex items-center gap-2">
+      <button onclick="navigate('home')" class="icon-btn w-9 h-9" aria-label="חזרה">${icon('back','icon-sm')}</button>
+      <h1 class="font-disp text-lg font-bold text-txt flex-1">תיק השקעות</h1>
+    </div>`;
+
+  const summaryCard = `
+    <div class="px-4 pt-4">
+      <div class="card shadow-stamp p-4">
+        <p class="text-[11px] text-dim">שווי נקי</p>
+        <p class="font-disp text-2xl font-bold text-txt">${fmtMoney(netWorth, dc)}</p>
+        <div class="grid grid-cols-3 gap-2 mt-3">
+          <div class="bg-hair rounded-xl p-2.5">
+            <p class="text-[10px] text-dim">רווח נקי</p>
+            <p class="text-sm font-bold ${netProfit==null?'text-dim':(netProfit<0?'text-brick':'text-leaf')}">${netProfit==null?'—':fmtMoney(netProfit, dc)}</p>
+          </div>
+          <div class="bg-hair rounded-xl p-2.5">
+            <p class="text-[10px] text-dim">הפקדות עצמיות</p>
+            <p class="text-sm font-bold text-txt">${fmtMoney(totalContrib, dc)}</p>
+          </div>
+          <div class="bg-hair rounded-xl p-2.5">
+            <p class="text-[10px] text-dim">תשואה כוללת</p>
+            <p class="text-sm font-bold ${totalReturnPct==null?'text-dim':(totalReturnPct<0?'text-brick':'text-leaf')}">${totalReturnPct==null?'—':totalReturnPct.toFixed(1)+'%'}</p>
+          </div>
+        </div>
+        ${!hasContribData && accounts.length ? `<p class="text-[10px] text-dim mt-2">הזן "סך הפקדות עצמיות" בכל חשבון כדי לחשב רווח ותשואה.</p>` : ''}
+      </div>
+    </div>`;
+
+  const exportBar = accounts.length ? `
+    <div class="px-4 pt-3 grid grid-cols-3 gap-2">
+      <button onclick="exportInvestmentsCSV()" class="bg-surface2 border border-line rounded-xl py-2 text-xs font-semibold flex items-center justify-center gap-1.5">${icon('download','icon-sm')} CSV</button>
+      <button onclick="exportInvestmentsExcel()" class="bg-surface2 border border-line rounded-xl py-2 text-xs font-semibold flex items-center justify-center gap-1.5">${icon('download','icon-sm')} Excel</button>
+      <button onclick="exportInvestmentsJSON()" class="bg-surface2 border border-line rounded-xl py-2 text-xs font-semibold flex items-center justify-center gap-1.5">${icon('download','icon-sm')} JSON</button>
+    </div>` : '';
+
+  const pieCard = `
+    <div class="px-4 pt-3">
+      <div class="card shadow-stamp p-4">
+        <p class="text-xs font-bold text-dim mb-2">חלוקת התיק לפי חשבון</p>
+        ${doughnut || `<p class="text-xs text-dim py-6 text-center">עדיין אין נתונים להצגה</p>`}
+        <div class="mt-2">${legendRows}</div>
+      </div>
+    </div>`;
+
+  const accountCards = accounts.map((a,i) => {
+    const t = ACCOUNT_TYPES.find(tt=>tt.id===a.type) || ACCOUNT_TYPES[ACCOUNT_TYPES.length-1];
+    const valueBase = convert(a.balance||0, a.currency||'ILS', dc);
+    return `
+    <div class="card shadow-stamp p-4 flex items-center gap-3 cursor-pointer" onclick="openInvestmentModal('${a.id}')">
+      <span class="w-10 h-10 flex items-center justify-center shrink-0 rounded-xl" style="color:${investmentColor(i)};background:${investmentColor(i)}1A">${icon(t.icon,'icon-md')}</span>
+      <div class="flex-1 min-w-0">
+        <p class="text-sm font-semibold text-txt truncate">${esc(a.name) || t.name}</p>
+        <p class="text-[11px] text-dim truncate">${t.name}${a.managementFeePct!=null ? ' · דמי ניהול '+a.managementFeePct+'%' : ''}${a.taxStatus && a.taxStatus!=='לא ידוע' ? ' · '+esc(a.taxStatus) : ''}</p>
+      </div>
+      <div class="text-left shrink-0">
+        <p class="text-sm font-bold text-txt">${fmtMoney(a.balance||0, a.currency||'ILS')}</p>
+        ${(a.currency||'ILS')!==dc ? `<p class="text-[11px] text-dim">≈ ${fmtMoney(valueBase, dc)}</p>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  const listSection = accounts.length ? `
+    <div class="px-4 pt-3 flex flex-col gap-2 pb-4">
+      <p class="text-xs font-bold text-dim px-1">כל החשבונות</p>
+      ${accountCards}
+    </div>` : `
+    <div class="flex flex-col items-center text-center px-8 pt-10 gap-2 pb-4">
+      <div class="icon-btn w-14 h-14">${icon('trending','icon-lg')}</div>
+      <p class="text-sm text-dim">הוסף חשבון השקעה, פנסיה, קופת גמל או חיסכון בנקאי כדי להתחיל לעקוב אחרי התיק שלך — כולל אפשרות להעלות PDF ולמלא את הנתונים אוטומטית.</p>
+    </div>`;
+
+  document.getElementById('app').innerHTML = header + summaryCard + exportBar + pieCard + listSection + fabHTML(`openInvestmentModal(null)`) + bottomNavHTML('investments');
+}
+window.renderInvestments = renderInvestments;
+
+/* ---- ייצוא תיק ההשקעות: CSV / Excel / JSON ---- */
+function investmentsRows(){
+  return (DB.investments||[]).map(a => [
+    (ACCOUNT_TYPES.find(t=>t.id===a.type)||{}).name || a.type,
+    a.name||'', a.balance, a.currency,
+    convert(a.balance||0, a.currency||'ILS', DB.baseCurrency).toFixed(2),
+    a.managementFeePct!=null ? a.managementFeePct : '', a.taxStatus||'',
+    a.contributions!=null ? a.contributions : ''
+  ]);
+}
+function investmentsHeaders(){
+  return ['סוג חשבון','שם','יתרה','מטבע','יתרה ב-'+DB.baseCurrency,'דמי ניהול %','סטטוס מס','הפקדות עצמיות'];
+}
+function exportInvestmentsCSV(){
+  const csv = rowsToCSV(investmentsHeaders(), investmentsRows());
+  downloadBlob(new Blob([csv], {type:'text/csv;charset=utf-8'}), `investments-${todayStr()}.csv`);
+  toast('קובץ ה-CSV נשמר להורדות');
+}
+window.exportInvestmentsCSV = exportInvestmentsCSV;
+function exportInvestmentsExcel(){
+  const headers = investmentsHeaders();
+  const rows = investmentsRows();
+  const html = '<table dir="rtl"><thead><tr>' + headers.map(h=>`<th>${esc(h)}</th>`).join('') + '</tr></thead><tbody>' +
+    rows.map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('') + '</tbody></table>';
+  const blob = new Blob(['﻿'+html], {type:'application/vnd.ms-excel;charset=utf-8'});
+  downloadBlob(blob, `investments-${todayStr()}.xls`);
+  toast('קובץ האקסל נשמר להורדות');
+}
+window.exportInvestmentsExcel = exportInvestmentsExcel;
+function exportInvestmentsJSON(){
+  const blob = new Blob([JSON.stringify(DB.investments||[], null, 2)], {type:'application/json'});
+  downloadBlob(blob, `investments-${todayStr()}.json`);
+  toast('קובץ ה-JSON נשמר להורדות');
+}
+window.exportInvestmentsJSON = exportInvestmentsJSON;
+
+/* ---- מודל הוספה/עריכה של חשבון השקעה ---- */
+let modalInvestmentType = 'pension';
+let modalInvestmentAssets = [];
+
+function openInvestmentModal(accountId){
+  UI.editInvestmentId = accountId || null;
+  const a = accountId ? (DB.investments||[]).find(x=>x.id===accountId) : null;
+  modalInvestmentType = a ? a.type : 'pension';
+  modalInvestmentAssets = a && a.assets ? a.assets.slice() : [];
+
+  const typeChips = ACCOUNT_TYPES.map(t => `
+    <button type="button" onclick="selectInvestmentType('${t.id}')" data-type="${t.id}"
+      class="inv-type-chip chip flex flex-col items-center gap-1 px-2 py-2 rounded-xl border ${t.id===modalInvestmentType?'border-accent bg-accent/10':'border-line bg-surface'}">
+      <span class="${t.id===modalInvestmentType?'text-accent':'text-dim'}">${icon(t.icon,'icon-md')}</span>
+      <span class="text-[10px] ${t.id===modalInvestmentType?'text-txt font-semibold':'text-dim'}">${t.name}</span>
+    </button>`).join('');
+
+  const currencyOptions = CURRENCIES.map(c => `<option value="${c.code}" ${(a?a.currency:DB.baseCurrency)===c.code?'selected':''}>${c.code} — ${c.symbol}</option>`).join('');
+  const taxOptions = ['לא ידוע','פטור ממס','חייב במס'].map(s => `<option value="${s}" ${(a?(a.taxStatus||'לא ידוע'):'לא ידוע')===s?'selected':''}>${s}</option>`).join('');
+
+  const html = modalShell(`
+    <form id="investmentForm" class="px-5 pt-4 pb-6 flex flex-col gap-4" onsubmit="return saveInvestment(event)">
+      <div class="flex items-center justify-between">
+        <h2 class="font-disp text-lg font-bold text-txt">${a?'עריכת חשבון':'חשבון השקעה חדש'}</h2>
+        <button type="button" onclick="closeModal()" class="icon-btn w-8 h-8">${icon('close','icon-md')}</button>
+      </div>
+
+      <div class="card p-3 flex flex-col gap-2" style="border-color:var(--color-accent);background:var(--color-accent-soft)">
+        <label class="text-xs font-semibold text-txt flex items-center gap-1.5">${icon('ai','icon-sm')} ניתוח מסמך PDF עם AI (מבית השקעות או מהבנק)</label>
+        <label class="btn-secondary flex items-center justify-center gap-1.5 py-2.5 text-sm cursor-pointer">
+          ${icon('upload','icon-sm')} <span id="pdfUploadLabel">העלאת קובץ PDF</span>
+          <input type="file" accept="application/pdf" class="hidden" onchange="handleInvestmentPdfUpload(event)">
+        </label>
+        <p id="pdfStatusText" class="text-[10px] text-dim">מעלים דוח מבית השקעות, קופת גמל, פנסיה — או דף חשבון/חיסכון מהבנק — והמערכת תנסה לחלץ אוטומטית יתרה, דמי ניהול ונכסים ולמלא את הטופס. אפשר תמיד למלא ידנית.</p>
+        <div id="pdfAssetsPreview">${modalInvestmentAssets.length ? '' : ''}</div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-dim mb-1.5 block">סוג חשבון</label>
+        <div id="invTypeChips" class="grid grid-cols-3 gap-2">${typeChips}</div>
+      </div>
+
+      <div class="field">
+        <label class="text-xs font-semibold text-dim">שם / כינוי החשבון</label>
+        <input required name="name" value="${a?esc(a.name||''):''}" placeholder="למשל: פנסיה מגדל, חיסכון בנק לאומי"
+          class="border border-line rounded-xl px-3 py-2.5 text-sm bg-surface">
+      </div>
+
+      <div class="grid gap-2" style="grid-template-columns: 1fr 8.5rem;">
+        <div class="field">
+          <label class="text-xs font-semibold text-dim">יתרה נוכחית</label>
+          <input required type="number" step="0.01" min="0" name="balance" value="${a?a.balance:''}" placeholder="0.00"
+            class="border border-line rounded-xl px-3 py-2.5 text-sm bg-surface font-bold">
+        </div>
+        <div class="field">
+          <label class="text-xs font-semibold text-dim">מטבע</label>
+          <select name="currency" class="border border-line rounded-xl px-2 py-2.5 text-sm bg-surface">${currencyOptions}</select>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label class="text-xs font-semibold text-dim">דמי ניהול (%)</label>
+          <input type="number" step="0.01" min="0" name="managementFeePct" value="${a && a.managementFeePct!=null ? a.managementFeePct : ''}" placeholder="0.00"
+            class="border border-line rounded-xl px-3 py-2.5 text-sm bg-surface">
+        </div>
+        <div class="field">
+          <label class="text-xs font-semibold text-dim">סטטוס מס</label>
+          <select name="taxStatus" class="border border-line rounded-xl px-2 py-2.5 text-sm bg-surface">${taxOptions}</select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="text-xs font-semibold text-dim">סך הפקדות עצמיות (אופציונלי — לחישוב רווח ותשואה)</label>
+        <input type="number" step="0.01" min="0" name="contributions" value="${a && a.contributions!=null ? a.contributions : ''}" placeholder="ללא"
+          class="border border-line rounded-xl px-3 py-2.5 text-sm bg-surface">
+      </div>
+
+      <div class="flex gap-2 mt-2">
+        ${a ? `<button type="button" onclick="deleteInvestment('${a.id}')" class="flex-1 border border-brick/30 text-brick rounded-xl py-3 text-sm font-semibold">מחיקה</button>` : ''}
+        <button type="submit" class="flex-1 bg-gold text-white rounded-xl py-3 text-sm font-semibold">${a?'שמירת שינויים':'הוספת חשבון'}</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('modalRoot').innerHTML = html;
+  if(modalInvestmentAssets.length) renderPdfAssetsPreview(modalInvestmentAssets);
+}
+window.openInvestmentModal = openInvestmentModal;
+
+function selectInvestmentType(id){
+  modalInvestmentType = id;
+  const box = document.getElementById('invTypeChips');
+  if(!box) return;
+  box.querySelectorAll('.inv-type-chip').forEach(btn => {
+    const active = btn.getAttribute('data-type') === id;
+    btn.className = `inv-type-chip chip flex flex-col items-center gap-1 px-2 py-2 rounded-xl border ${active?'border-accent bg-accent/10':'border-line bg-surface'}`;
+    const spans = btn.querySelectorAll('span');
+    if(spans[0]) spans[0].className = active?'text-accent':'text-dim';
+    if(spans[1]) spans[1].className = `text-[10px] ${active?'text-txt font-semibold':'text-dim'}`;
+  });
+}
+window.selectInvestmentType = selectInvestmentType;
+
+function renderPdfAssetsPreview(assets){
+  const box = document.getElementById('pdfAssetsPreview');
+  if(!box) return;
+  if(!assets || !assets.length){ box.innerHTML=''; return; }
+  box.innerHTML = `
+  <div class="mt-1 border-t pt-2" style="border-color:var(--color-border)">
+    <p class="text-[10px] font-semibold text-dim mb-1">נכסים שזוהו במסמך:</p>
+    ${assets.slice(0,8).map(x=>`<div class="flex justify-between text-[11px] text-dim py-0.5"><span class="truncate">${esc(x.label)}</span><span class="shrink-0">${x.value!=null?fmtMoney(x.value, DB.baseCurrency):''}</span></div>`).join('')}
+  </div>`;
+}
+
+/* ---- העלאת PDF וניתוח AI (סעיף 7 + 10) — עובד גם עבור דוח בית השקעות וגם עבור דף חשבון/חיסכון בנקאי ---- */
+function handleInvestmentPdfUpload(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  if(!/pdf$/i.test(file.type||'') && !/\.pdf$/i.test(file.name||'')){ toast('נא להעלות קובץ PDF בלבד'); evt.target.value=''; return; }
+  if(file.size > 15*1024*1024){ toast('הקובץ גדול מדי (מקסימום 15MB)'); evt.target.value=''; return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = String(reader.result||'');
+    const base64 = dataUrl.split(',')[1] || '';
+    analyzeInvestmentPdf(base64, file.type || 'application/pdf', file.name);
+  };
+  reader.onerror = () => toast('קריאת הקובץ נכשלה');
+  reader.readAsDataURL(file);
+}
+window.handleInvestmentPdfUpload = handleInvestmentPdfUpload;
+
+async function callGeminiForInvestmentPdf(base64Data, mimeType){
+  const prompt = `אתה עוזר לחילוץ נתונים ממסמכי PDF פיננסיים בעברית או באנגלית — דוח מבית השקעות, פנסיה, קופת גמל, או דף חשבון/חיסכון מהבנק.
+חלץ מהמסמך את הנתונים הבאים והחזר אך ורק אובייקט JSON תקני, ללא הסברים וללא markdown, בפורמט המדויק הזה:
+{"balance": מספר (היתרה/השווי הכולל העדכני ביותר המופיע במסמך), "currency": "קוד מטבע בן 3 אותיות, ILS אם לא מצוין אחרת", "managementFeePct": מספר או null (אחוז דמי ניהול אם מופיע במסמך), "name": "שם קצר ומזהה לחשבון (לדוגמה: פנסיה מגדל מקפת, לאומי עו\\"ש)", "institution": "שם הבנק/בית ההשקעות המנפיק אם מזוהה, אחרת null", "assets": [{"label":"שם הנכס/הרכיב/הקרן","value":מספר}] — רשימת נכסים או רכיבי תיק אם מפורטת במסמך, אחרת מערך ריק []}`;
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(), 45000);
+  let res;
+  try{
+    res = await fetch(geminiEndpoint(), {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [ { text: prompt }, { inline_data: { mime_type: mimeType, data: base64Data } } ] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+      })
+    });
+  }finally{
+    clearTimeout(timer);
+  }
+  if(!res.ok) throw new Error('Gemini API error: ' + res.status);
+  const data = await res.json();
+  const raw = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
+              data.candidates[0].content.parts && data.candidates[0].content.parts[0] &&
+              data.candidates[0].content.parts[0].text;
+  if(!raw) throw new Error('Gemini returned no content');
+  return JSON.parse(raw);
+}
+
+async function analyzeInvestmentPdf(base64, mimeType, fileName){
+  const labelEl = document.getElementById('pdfUploadLabel');
+  const statusEl = document.getElementById('pdfStatusText');
+  const hasKey = !!(DB.settings.aiApiKey && DB.settings.aiApiKey.trim());
+  const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+  if(!hasKey){
+    toast('נדרש מפתח AI בהגדרות כדי לנתח PDF — אפשר למלא את הפרטים ידנית');
+    return;
+  }
+  if(!isOnline){
+    toast('אין חיבור לאינטרנט כרגע — לא ניתן לנתח PDF. אפשר למלא ידנית');
+    return;
+  }
+  if(labelEl) labelEl.textContent = 'מנתח את הקובץ...';
+  if(statusEl) statusEl.textContent = `מנתח את "${fileName}"...`;
+  try{
+    const result = await callGeminiForInvestmentPdf(base64, mimeType);
+    applyInvestmentPdfResult(result);
+    toast('הנתונים חולצו מהמסמך — אפשר לערוך לפני שמירה');
+    if(statusEl) statusEl.textContent = 'הנתונים חולצו בהצלחה מהמסמך. אפשר לתקן ידנית לפני השמירה.';
+  }catch(err){
+    console.warn('Investment PDF analyze failed', err);
+    toast('ניתוח ה-PDF נכשל — ניתן למלא את הפרטים ידנית');
+    if(statusEl) statusEl.textContent = 'ניתוח אוטומטי נכשל הפעם (בדוק מפתח AI/רשת). אפשר להזין את הפרטים ידנית למטה.';
+  }finally{
+    if(labelEl) labelEl.textContent = 'העלאת קובץ PDF';
+  }
+}
+window.analyzeInvestmentPdf = analyzeInvestmentPdf;
+
+function applyInvestmentPdfResult(result){
+  const form = document.getElementById('investmentForm');
+  if(!form || !result) return;
+  if(result.name && form.name) form.name.value = result.name;
+  if(typeof result.balance === 'number' && form.balance) form.balance.value = result.balance;
+  if(result.currency && CURRENCIES.find(c=>c.code===String(result.currency).toUpperCase()) && form.currency){
+    form.currency.value = String(result.currency).toUpperCase();
+  }
+  if(typeof result.managementFeePct === 'number' && form.managementFeePct) form.managementFeePct.value = result.managementFeePct;
+  if(Array.isArray(result.assets) && result.assets.length){
+    modalInvestmentAssets = result.assets.filter(x=>x && x.label).map(x=>({ label:String(x.label), value: typeof x.value==='number'?x.value:null }));
+    renderPdfAssetsPreview(modalInvestmentAssets);
+  }
+}
+
+function saveInvestment(evt){
+  evt.preventDefault();
+  const f = evt.target;
+  const name = f.name.value.trim();
+  const balance = parseFloat(f.balance.value);
+  const currency = f.currency.value;
+  const managementFeePct = f.managementFeePct.value ? parseFloat(f.managementFeePct.value) : null;
+  const taxStatus = f.taxStatus.value;
+  const contributions = f.contributions.value ? parseFloat(f.contributions.value) : null;
+  if(!name || isNaN(balance) || balance < 0) return false;
+
+  const payload = {
+    type: modalInvestmentType, name, balance, currency, managementFeePct, taxStatus,
+    contributions, assets: modalInvestmentAssets, updatedAt: Date.now()
+  };
+
+  if(UI.editInvestmentId){
+    const a = DB.investments.find(x=>x.id===UI.editInvestmentId);
+    Object.assign(a, payload);
+    toast('החשבון עודכן');
+  }else{
+    const a = { id: uid(), createdAt: Date.now(), ...payload };
+    DB.investments.push(a);
+    toast('החשבון נוסף');
+  }
+  saveDB();
+  closeModal();
+  render();
+  return false;
+}
+window.saveInvestment = saveInvestment;
+
+function deleteInvestment(id){
+  if(!confirm('למחוק את החשבון?')) return;
+  DB.investments = DB.investments.filter(a=>a.id!==id);
+  recordTombstone('investments', id);
+  saveDB();
+  closeModal();
+  toast('החשבון נמחק');
+  render();
+}
+window.deleteInvestment = deleteInvestment;
+
+/* ============================================================================
+   PLANNING (תכנון הוצאות קרובות) — סעיף 8:
+   כרטיס סך מחויבויות עתידיות + כפתור הוספת הוצאה מתוכננת חדשה; מודל הוספה עם
+   שם/סכום/מטבע/קטגוריה (מתוך CATEGORIES המשותף)/תאריך יעד; וכפתור "ממש הוצאה"
+   שהופך פריט מתוכנן להוצאה אמיתית ב-DB.expenses ומסיר אותו מהתכנון.
+   ========================================================================== */
+function planSort(list){
+  return list.slice().sort((a,b) => (a.targetDate||'9999-99-99').localeCompare(b.targetDate||'9999-99-99'));
+}
+function isOverduePlan(p){
+  return !!(p.targetDate && p.targetDate < todayStr());
+}
+
+/* מצב "אישור מימוש" בתוך הכרטיס עצמו — לא נשענים על window.confirm() כי בחלק
+   מהדפדפנים/תצוגות מקדימות (כגון תצוגה בתוך iframe) חלונות confirm חסומים
+   ולוחצים על הכפתור לא רואים שום תגובה. הפתרון: אישור דו-שלבי מובנה ב-UI. */
+let planConfirmingId = null;
+
+function renderPlanning(){
+  const items = planSort(DB.planned || []);
+  const dc = DB.baseCurrency;
+  const totalFuture = items.reduce((s,p) => s + convert(p.amount||0, p.currency||'ILS', dc), 0);
+  const overdueCount = items.filter(isOverduePlan).length;
+
+  const header = `
+    <div class="sticky top-0 z-20 bg-bg/90 backdrop-blur px-4 pt-6 pb-3 border-b border-line flex items-center gap-2">
+      <button onclick="navigate('home')" class="icon-btn w-9 h-9" aria-label="חזרה">${icon('back','icon-sm')}</button>
+      <h1 class="font-disp text-lg font-bold text-txt flex-1">תכנון הוצאות קרובות</h1>
+    </div>`;
+
+  const summaryCard = `
+    <div class="px-4 pt-4">
+      <div class="card shadow-stamp p-4">
+        <p class="text-[11px] text-dim">סך מחויבויות עתידיות</p>
+        <p class="font-disp text-2xl font-bold text-txt">${fmtMoney(totalFuture, dc)}</p>
+        <div class="grid grid-cols-2 gap-2 mt-3">
+          <div class="bg-hair rounded-xl p-2.5">
+            <p class="text-[10px] text-dim">הוצאות מתוכננות</p>
+            <p class="text-sm font-bold text-txt">${items.length}</p>
+          </div>
+          <div class="bg-hair rounded-xl p-2.5">
+            <p class="text-[10px] text-dim">עברו את התאריך</p>
+            <p class="text-sm font-bold ${overdueCount ? 'text-brick' : 'text-txt'}">${overdueCount}</p>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  const rows = items.map(p => {
+    const c = catOf(p.category);
+    const overdue = isOverduePlan(p);
+    const valueBase = convert(p.amount||0, p.currency||'ILS', dc);
+    return `
+    <div class="card shadow-stamp p-4 flex flex-col gap-3" ${overdue ? 'style="border-color:var(--color-danger)"' : ''}>
+      <div class="flex items-center gap-3 cursor-pointer" onclick="openPlanModal('${p.id}')">
+        <span class="w-10 h-10 flex items-center justify-center shrink-0 rounded-xl" style="color:${c.hex};background:${c.hex}1A">${icon(c.icon,'icon-md')}</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold text-txt truncate">${esc(p.name)}</p>
+          <p class="text-[11px] ${overdue ? 'text-brick font-semibold' : 'text-dim'}">${c.name} · ${p.targetDate ? fmtDate(p.targetDate) : 'ללא תאריך יעד'}${overdue ? ' · עבר התאריך' : ''}</p>
+        </div>
+        <div class="text-left shrink-0">
+          <p class="text-sm font-bold text-txt">${fmtMoney(p.amount||0, p.currency||'ILS')}</p>
+          ${(p.currency||'ILS')!==dc ? `<p class="text-[11px] text-dim">≈ ${fmtMoney(valueBase, dc)}</p>` : ''}
+        </div>
+      </div>
+      ${p.id === planConfirmingId ? `
+      <div class="flex gap-2">
+        <button onclick="cancelRealizePlan()" class="flex-1 border border-line text-dim rounded-xl py-2.5 text-sm font-semibold">ביטול</button>
+        <button onclick="realizePlan('${p.id}')" class="flex-1 bg-leaf text-white rounded-xl py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5">
+          ${icon('check','icon-sm')} אישור מימוש
+        </button>
+      </div>` : `
+      <button onclick="askRealizePlan('${p.id}')" class="w-full bg-leaf/10 text-leaf border border-leaf/30 rounded-xl py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5">
+        ${icon('check','icon-sm')} ממש הוצאה
+      </button>`}
+    </div>`;
+  }).join('');
+
+  const listSection = items.length ? `
+    <div class="px-4 pt-3 flex flex-col gap-2 pb-4">
+      ${rows}
+    </div>` : `
+    <div class="flex flex-col items-center text-center px-8 pt-10 gap-2 pb-4">
+      <div class="icon-btn w-14 h-14">${icon('target','icon-lg')}</div>
+      <p class="text-sm text-dim">הוסף הוצאה עתידית או מחויבות קרובה כדי לעקוב אחריה — ובלחיצה על "ממש הוצאה" היא תהפוך אוטומטית להוצאה בפועל.</p>
+    </div>`;
+
+  document.getElementById('app').innerHTML = header + summaryCard + listSection + fabHTML(`openPlanModal(null)`) + bottomNavHTML('planning');
+}
+window.renderPlanning = renderPlanning;
+
+/* ---- מודל הוספה/עריכה של הוצאה מתוכננת ---- */
+let modalPlanCategory = 'general';
+
+function renderPlanCatChips(){
+  return CATEGORIES().map(c => `
+    <button type="button" data-cat="${c.id}" onclick="selectPlanCategoryChip('${c.id}')"
+      class="chip plan-cat-chip flex flex-col items-center gap-1 px-2 py-2 rounded-xl border ${c.id===modalPlanCategory ? 'border-accent bg-accent/10' : 'border-line bg-surface'}">
+      <span class="${c.id===modalPlanCategory ? 'text-accent' : 'text-dim'}">${icon(c.icon,'icon-md')}</span>
+      <span class="text-[10px] ${c.id===modalPlanCategory ? 'text-txt font-semibold' : 'text-dim'}">${c.name}</span>
+    </button>`).join('');
+}
+function selectPlanCategoryChip(id){
+  modalPlanCategory = id;
+  const box = document.getElementById('planCatChipsGrid');
+  if(box) box.innerHTML = renderPlanCatChips();
+}
+window.selectPlanCategoryChip = selectPlanCategoryChip;
+
+function openPlanModal(planId){
+  UI.editPlanId = planId || null;
+  const p = planId ? (DB.planned||[]).find(x=>x.id===planId) : null;
+  modalPlanCategory = p ? p.category : 'general';
+
+  const currencyOptions = CURRENCIES.map(c => `<option value="${c.code}" ${(p?p.currency:DB.baseCurrency)===c.code?'selected':''}>${c.code} — ${c.symbol}</option>`).join('');
+
+  const html = modalShell(`
+    <form id="planForm" class="px-5 pt-4 pb-6 flex flex-col gap-4" onsubmit="return savePlan(event)">
+      <div class="flex items-center justify-between sticky top-0 bg-surface z-10 -mx-5 px-5 pb-2">
+        <h2 class="font-disp text-lg font-bold text-txt">${p?'עריכת הוצאה מתוכננת':'הוצאה מתוכננת חדשה'}</h2>
+        <button type="button" onclick="closeModal()" class="icon-btn w-8 h-8">${icon('close','icon-md')}</button>
+      </div>
+
+      <button type="submit" class="w-full bg-gold text-white rounded-xl py-2.5 text-sm font-semibold">${p?'שמירת שינויים':'הוספה לתכנון'}</button>
+
+      <div class="field">
+        <label class="text-xs font-semibold text-dim">שם ההוצאה המתוכננת</label>
+        <input required name="name" value="${p?esc(p.name||''):''}" placeholder="למשל: ביטוח רכב, חופשה, מתנה"
+          class="border border-line rounded-xl px-3 py-2.5 text-sm bg-surface">
+      </div>
+
+      <div class="grid gap-2" style="grid-template-columns: 1fr 8.5rem;">
+        <div class="field">
+          <label class="text-xs font-semibold text-dim">סכום</label>
+          <input required type="number" step="0.01" min="0.01" name="amount" value="${p?p.amount:''}" placeholder="0.00"
+            class="border border-line rounded-xl px-3 py-2.5 text-sm bg-surface font-bold">
+        </div>
+        <div class="field">
+          <label class="text-xs font-semibold text-dim">מטבע</label>
+          <select name="currency" class="border border-line rounded-xl px-2 py-2.5 text-sm bg-surface">${currencyOptions}</select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="text-xs font-semibold text-dim flex items-center gap-1">${icon('flag','icon-sm')} תאריך יעד</label>
+        <input required type="date" name="targetDate" value="${p?p.targetDate||'':todayStr()}"
+          class="border border-line rounded-xl px-3 py-2.5 text-sm bg-surface">
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-dim mb-1.5 block">קטגוריה</label>
+        <div id="planCatChipsGrid" class="grid grid-cols-4 gap-2">${renderPlanCatChips()}</div>
+      </div>
+
+      <div class="flex gap-2 mt-2">
+        ${p ? `<button type="button" onclick="deletePlan('${p.id}')" class="flex-1 border border-brick/30 text-brick rounded-xl py-3 text-sm font-semibold">מחיקה</button>` : ''}
+        <button type="submit" class="flex-1 bg-gold text-white rounded-xl py-3 text-sm font-semibold">${p?'שמירת שינויים':'הוספה לתכנון'}</button>
+      </div>
+      ${p ? `<button type="button" onclick="realizePlan('${p.id}')" class="w-full bg-leaf/10 text-leaf border border-leaf/30 rounded-xl py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5">${icon('check','icon-sm')} ממש הוצאה עכשיו</button>` : ''}
+    </form>
+  `);
+  document.getElementById('modalRoot').innerHTML = html;
+}
+window.openPlanModal = openPlanModal;
+
+function savePlan(evt){
+  evt.preventDefault();
+  const f = evt.target;
+  const amount = parseFloat(f.amount.value);
+  const currency = f.currency.value;
+  const targetDate = f.targetDate.value;
+  const name = f.name.value.trim();
+  if(!amount || amount <= 0 || !name) return false;
+
+  const payload = { name, amount, currency, targetDate, category: modalPlanCategory, updatedAt: Date.now() };
+
+  if(UI.editPlanId){
+    const p = (DB.planned||[]).find(x => x.id === UI.editPlanId);
+    Object.assign(p, payload);
+    toast('הפריט המתוכנן עודכן');
+  }else{
+    const p = { id: uid(), createdAt: Date.now(), ...payload };
+    DB.planned = DB.planned || [];
+    DB.planned.push(p);
+    toast('הוצאה מתוכננת נוספה');
+  }
+  saveDB();
+  closeModal();
+  render();
+  return false;
+}
+window.savePlan = savePlan;
+
+function deletePlan(id){
+  if(!confirm('למחוק את הפריט המתוכנן?')) return;
+  DB.planned = (DB.planned||[]).filter(p => p.id !== id);
+  recordTombstone('planned', id);
+  saveDB();
+  closeModal();
+  toast('הפריט המתוכנן נמחק');
+  render();
+}
+window.deletePlan = deletePlan;
+
+/* ---- ממש הוצאה: הופך פריט מתוכנן להוצאה אמיתית ב-DB.expenses, מתוארכת להיום
+   (תאריך היעד המקורי משמש רק לתכנון; ניתן לערוך את התאריך/אמצעי התשלום בהוצאה
+   שנוצרה, בדיוק כמו כל הוצאה אחרת) ומסיר אותו מרשימת התכנון. ---- */
+function askRealizePlan(id){
+  planConfirmingId = id;
+  renderPlanning();
+}
+window.askRealizePlan = askRealizePlan;
+
+function cancelRealizePlan(){
+  planConfirmingId = null;
+  renderPlanning();
+}
+window.cancelRealizePlan = cancelRealizePlan;
+
+function realizePlan(id){
+  const p = (DB.planned||[]).find(x => x.id === id);
+  if(!p) return;
+  planConfirmingId = null;
+
+  const e = {
+    id: uid(), createdAt: Date.now(), updatedAt: Date.now(),
+    amount: p.amount, currency: p.currency, date: todayStr(),
+    title: p.name, category: p.category, source: 'cash',
+    type: 'expense', image: null, location: null
+  };
+  DB.expenses.push(e);
+  DB.planned = (DB.planned||[]).filter(x => x.id !== id);
+  recordTombstone('planned', id);
+  saveDB();
+  closeModal();
+  toast('ההוצאה מומשה ונוספה לרשימת ההוצאות');
+  render();
+}
+window.realizePlan = realizePlan;
+
+/* ============================= MAIN RENDER ============================= */
+function render(){
+  if(UI.view === 'home') renderHome();
+  else if(UI.view === 'stats') renderStats();
+  else if(UI.view === 'settings') renderSettings();
+  else if(UI.view === 'search') renderSearch();
+  else if(UI.view === 'receipts') renderReceipts();
+  else if(UI.view === 'map') renderMap();
+  else if(UI.view === 'investments') renderInvestments();
+  else if(UI.view === 'planning') renderPlanning();
+  else renderHome();
+}
+
+if(supabaseConfigured()) syncStatus = 'connected';
+render();
+/* Kick off a silent, non-blocking rate sync + cloud sync on load; safe to fail offline. */
+syncRates(true);
+if(supabaseConfigured()) syncNow(true);
+if(typeof window !== 'undefined'){
+  window.addEventListener('online', () => { syncRates(true); if(supabaseConfigured()) syncNow(true); });
+  window.addEventListener('resize', () => { if(mapInstance) mapInstance.invalidateSize(); });
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => { if(mapInstance) mapInstance.invalidateSize(); }, 300);
+  });
+}
+</script>
+</body>
+</html>
